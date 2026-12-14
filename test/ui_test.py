@@ -127,7 +127,7 @@ with sync_playwright() as pw:
     shot(p, '08a_note'); tapt(p, 'Save the note'); p.wait_for_timeout(300)
     dayOpen(p); t = body(p); assert 'for 3 days' not in t and 'how long' not in t and 'Note 28587 saved.' in t and 'No. 28587' in t and 'Chicken 48 chickens' in t, t[:600]
     tapt(p, 'Add a delivery note'); p.fill('#nno', '28590'); pick(p, '#ncen', 'NKW'); p.fill('#q_egg', '15'); tapt(p, 'Save the note'); p.wait_for_timeout(300)
-    dayOpen(p); t = body(p); assert 'Missing notes: 28588–28589' in t, t[:600]
+    dayOpen(p); t = body(p); assert 'Missing notes: 28588 to 28589' in t, t[:600]
     tapt(p, 'Add a delivery note'); p.fill('#nno', '28590'); pick(p, '#ncen', 'NKW'); p.fill('#q_egg', '16'); tapt(p, 'Save the note')
     assert 'already saved' in body(p); tapt(p, 'Save the note'); p.wait_for_timeout(300)
     assert 'Eggs 16 trays' in body(p) and 'Eggs 15 trays' not in body(p)
@@ -245,7 +245,7 @@ with sync_playwright() as pw:
     signout(p)
     # ---- data entry: people
     p.locator('[data-a="mode"][data-m="entry"]').click(); pin(p, '1234')
-    assert 'Who are you?' in body(p), body(p)[:300]
+    assert 'Choose your name' in body(p), body(p)[:300]
     assert 'Last time' not in body(p); tapt(p, 'Anna Test')
     dayOpen(p); t = body(p); assert 'Choose the centre' in t and 'Holy Family' not in t and 'Last time' not in t, t[:500]  # a place is not a canteen
     tapt(p, 'Minsundu', exact=False)
@@ -789,8 +789,8 @@ with sync_playwright() as pw:
     p.locator('nav [data-to="overview"]').click(); p.wait_for_timeout(200); signout(p)
     p.locator('[data-a="mode"][data-m="entry"]').click(); pin(p, '1234'); p.wait_for_timeout(300)
     # after the PIN: always who are you, then which centre; the choice of last time is only marked
-    dayOpen(p); t = body(p); assert 'Who are you?' in t and 'Anna Test Volunteer · Last time' in t.replace('\n', ' ') and p.locator('.who').count() == 0, t[:400]
-    p.reload(); p.wait_for_timeout(900); assert 'Who are you?' in body(p)
+    dayOpen(p); t = body(p); assert 'Choose your name' in t and 'Anna Test Volunteer · Last time' in t.replace('\n', ' ') and p.locator('.who').count() == 0, t[:400]
+    p.reload(); p.wait_for_timeout(900); assert 'Choose your name' in body(p)
     tapt(p, 'Anna Test', exact=False); dayOpen(p); t = body(p); assert 'Choose the centre' in t and 'Minsundu Last time' in t.replace('\n', ' ') and 'Luigi Last time' not in t.replace('\n', ' '), t[:400]
     shot(p, '13_centre_after_pin')
     tapt(p, 'Luigi', exact=False); p.wait_for_timeout(200); today(p)

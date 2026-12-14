@@ -1,6 +1,6 @@
 function weekBar() {
   var mon = S.week, sun = eatAddDays(mon, 6), cur = eatMonday(todayStr()) === mon;
-  return pager('Week of ' + dmy(mon), 'wk', -7, 7, cur) + '<p class="small muted center">' + dayName(mon) + ' – ' + dayName(sun) + ' · ' + (cur ? 'This week' : 'Another week') + '</p>';
+  return pager('Week of ' + dmy(mon), 'wk', -7, 7, cur) + '<p class="small muted center">' + dayName(mon) + ' to ' + dayName(sun) + ' · ' + (cur ? 'This week' : 'Another week') + '</p>';
 }
 function weekStats(db, c) {
   var out = { meals: {}, use: {}, base: {}, foodDays: 0, foodDone: 0, skipped: 0, others: {} }, cen = eatCentre(db, c), t = todayStr();

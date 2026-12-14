@@ -65,7 +65,7 @@ SCREENS.pin = function () {
 SCREENS.name = function () {
   var names = (view().names || []).filter(function (n) { return n.active; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   var last = KV.get('me', {}).nid;
-  return title('Who are you?') + (names.length ? names.map(function (n) {
+  return title('Choose your name') + (names.length ? names.map(function (n) {
     return '<div class="cyp-field">' + btn(esc(n.name), 'data-a="pickName" data-id="' + esc(n.id) + '"', 'block') + '<span class="cyp-field__help center">' + esc(n.role) + (n.id === last ? ' · Last time' : '') + '</span></div>';
   }).join('') : '<p>No names yet. Add them from the overview, in Settings.</p>') +
     installCard() + btn('Sign out', 'data-a="signout"');

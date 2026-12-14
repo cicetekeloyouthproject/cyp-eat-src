@@ -180,4 +180,4 @@ function cookedMatch(db) {
 }
 /* ---------- delivery notes: one person copies the Self Reliance notes once a week ---------- */
 function noteItems(db, q) { var p = []; db.items.forEach(function (it) { if (q[it.id] != null) p.push(it.name + ' ' + fmt(q[it.id]) + ' ' + it.unit); }); return p.join(' · '); }
-function gapsText(gaps) { return gaps.map(function (g) { return g.from === g.to ? g.from : g.from + '–' + g.to; }).join(', '); }
+function gapsText(gaps) { return gaps.map(function (g) { return g.from === g.to ? g.from : g.from + ' to ' + g.to; }).join(', '); }
