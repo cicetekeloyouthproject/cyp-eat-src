@@ -60,7 +60,7 @@ SCREENS.ovcentre = function () {
         if (x.eaten != null) parts.push('eaten ' + r[2]); else if (gms[i]) parts.push('about ' + gms[i].n + ' meals, not counted'); if (x.plan != null) parts.push('menu ' + r[3]); if (x.cooked != null) parts.push('cooked ' + r[4]); if (x.left != null) parts.push('left ' + r[5]); if (x.unacc != null) parts.push('not accounted ' + r[6]);
         return x.st === 'future' ? row('', dayName(x.date), 'Not yet') : linkRow('', dayName(x.date), parts.join(' · '), 'data-a="ovDay" data-id="' + c.id + '" data-d="' + x.date + '"', r[1]);
       }).join('')) + '</div>' + helpFold(small(UNACC_TXT), 'What the numbers mean')) +
-    weekNotesCard(db, c, a) + phoneFold('plan', 'Menu of the week', '', planCard(db, cs, c.id, wide)) + h2('Fridge count') + checkCard(db, c.id, wide);
+    weekNotesCard(db, c, a) + phoneFold('plan', 'Menu of the week and order', '', orderCard(db, c, S.week, wide) + planCard(db, cs, c.id, wide)) + h2('Fridge count') + checkCard(db, c.id, wide);
 };
 /* beta 1.34 (Mauro, 1/12: "che significa not accounted?"): the same words wherever the number is shown */
 var UNACC_TXT = 'Not accounted: the portions cooked that are neither counted as eaten nor as left (cooked − eaten − left). Above 0: portions gone without a count. Below 0: more portions counted than cooked, so a count or the portions cooked are wrong.';
@@ -75,12 +75,13 @@ function fridgeCard(db, cs, mon, t, wide) {
   return card(body) + small('A food short counts above 10% of what was expected (the canteens have no scale). Open a canteen to see each food.');
 }
 /* beta 1.32: the comments of the days of a canteen in the week shown */
-function weekNotes(db, c, a) { return a.days.map(function (x) { return { date: x.date, t: dayNoteText(db, c.id, x.date) }; }).filter(function (n) { return n.t; }); }
+function weekNotes(db, c, a) { return a.days.map(function (x) { var e = eatGet(db, 'dnote', c.id, x.date, ''); return { date: x.date, t: dayNoteText(db, c.id, x.date), ask: !!(e && e.data.ask), ans: !!(e && e.data.ans) }; }).filter(function (n) { return n.t; }); }
+function askTag(n) { return !n.ask ? '' : (n.ans ? tag('ok', 'Request answered') : tag('warn', 'Asks for a change')); }
 function noteTag(db, c, a) { var n = weekNotes(db, c, a).length; return n ? ' ' + tag('warn', n === 1 ? '1 comment' : n + ' comments') : ''; }
 function weekNotesCard(db, c, a) {
   var ns = weekNotes(db, c, a); if (!ns.length) return '';
   /* beta 1.41: one row for each comment, the whole row opens the day (the two columns left a narrow column for the words) */
-  return h2('Comments of the days') + list(ns.map(function (n) { return linkRow('', esc(dayName(n.date)), esc(n.t), 'data-a="ovDay" data-id="' + c.id + '" data-d="' + n.date + '"'); }).join(''));
+  return h2('Comments of the days') + list(ns.map(function (n) { return linkRow('', esc(dayName(n.date)), esc(n.t), 'data-a="ovDay" data-id="' + c.id + '" data-d="' + n.date + '"', askTag(n)); }).join(''));
 }
 /* beta 1.45: the office corrects the day in the pages of who counts.
    beta 1.52 (Mauro, 8/12, comment from the Overview: "non capisco perché devo validare ogni giorno, no! Lasciamo a chi conta questa cosa ...
@@ -102,6 +103,9 @@ function noteReadCard(db, c, d) {
   var k = nrKey(c.id, d, n.data.t); S.nr = S.nr || {}; var r = S.nr[k];
   if (!r && S.online && S.sess.mode === 'admin') { S.nr[k] = r = { busy: true }; post({ action: 'note_read', mode: S.sess.mode, cred: S.sess.cred, centre: c.id, date: d }, 90000).then(function (res) { S.nr[k] = res && res.ok ? res : { ok: false, error: res && res.error }; bgRender(); }, function () { S.nr[k] = { ok: false, error: 'net' }; bgRender(); }); }
   var now = eatNoteNow(db, c.id, d), body = '<p class="daynote">“' + esc(n.data.t) + '”' + (n.byName ? ' <span class="small muted">' + esc(n.byName) + '</span>' : '') + '</p>';
+  /* beta 1.56: the kitchen asks for a change; Mulenga decides, the office marks it answered */
+  if (n.data.ask) body += '<div class="nrrow" data-ask><div class="nrrow__t"><span class="body-strong">' + askTag({ ask: true, ans: n.data.ans }) + '</span><span class="small muted">' + (n.data.ans ? 'The kitchen has its answer.' : 'Mulenga decides. Tell the kitchen, then mark it here.') + '</span></div>' +
+    (S.sess.mode === 'admin' ? btn(n.data.ans ? 'Not answered yet' : 'Mark as answered', 'data-a="askDone" data-id="' + c.id + '" data-d="' + d + '" data-v="' + (n.data.ans ? '0' : '1') + '"') : '') + '</div>';
   if (!r) body += small('Read when there is internet.');
   else if (r.busy) body += '<p class="muted" aria-live="polite">Reading the comment…</p>';
   else if (!r.ok) body += small(r.error === 'no_reader' ? 'The reader is off (Settings > Photo reader).' : 'The comment could not be read now.') + btn('Read again', 'data-a="nrAgain" data-k="' + esc(k) + '"');
@@ -339,7 +343,7 @@ function enter(scr) {
     S.f.u = {}; rows.forEach(function (id) { var it = eatItem(db, id); if (!it || (it.unit === it.use && !EAT_ALT[id])) return; S.f.u[id] = scr === 'after' ? (bu[id] || 'use') : (e ? ((su && su[id]) || 'use') : 'unit'); });
     /* leftovers in portions: the size of one portion of each food; saved ones show again in portions */
     if (scr === 'before') { delete S.f.q.pc; S.f.q.pc = e && e.data.pc != null ? e.data.pc : null; S.f.pcw = e && e.data.pcw ? e.data.pcw : ''; Object.keys(S.f.q).forEach(function (k) { if (k.indexOf('pp_') === 0) delete S.f.q[k]; }); if (e && e.data.pp) for (var k10 in e.data.pp) S.f.q['pp_' + k10] = e.data.pp[k10]; }
-    if (scr === 'after') { S.f.when = 'end'; S.f.dn = dayNoteText(db, c, d); S.f.q = { pr: e && e.data.pr != null ? e.data.pr : null, gv: e && e.data.gv ? e.data.gv : null }; S.f.nc = {}; S.f.byFood = !!(e && e.data.prf); if (e && e.data.prf) for (var fk in e.data.prf) S.f.q['pf_' + fk] = e.data.prf[fk]; if (e && e.data.gv) S.fo.gv = true; }
+    if (scr === 'after') { S.f.when = 'end'; S.f.dn = dayNoteText(db, c, d); S.f.ask = dayNoteAsk(db, c, d); S.f.q = { pr: e && e.data.pr != null ? e.data.pr : null, gv: e && e.data.gv ? e.data.gv : null }; S.f.nc = {}; S.f.byFood = !!(e && e.data.prf); if (e && e.data.prf) for (var fk in e.data.prf) S.f.q['pf_' + fk] = e.data.prf[fk]; if (e && e.data.gv) S.fo.gv = true; }
     if (false) {
       S.f.ps = {}; rows.forEach(function (id) {
         var size = e && e.data.ps && e.data.ps[id] > 0 ? e.data.ps[id] : eatPortionSize(db, c, d, id); if (!(size > 0)) return;
@@ -803,7 +807,7 @@ function plSet(id, v) {
   var m = /^pl(\d)(f|p|on|ov|q|xw|xf)(.*)$/.exec(id); if (!m || !S.f.pld) return; var w = Number(m[1]), d = S.f.pld[w];
   if (m[2] === 'f') d.food = v;
   else if (m[2] === 'p') { d.p[m[3]] = v; plAuto(w); }
-  else if (m[2] === 'q') { d.q[m[3]] = v; d.man[m[3]] = 1; var sh = document.getElementById('plsh' + w); if (sh) sh.innerHTML = plShares(view(), w); }
+  else if (m[2] === 'q') { d.q[m[3]] = v; d.man[m[3]] = 1; var sh = document.getElementById('plsh' + w); if (sh) sh.innerHTML = plShares(view(), w); var rf = document.getElementById('plrf' + w); if (rf) rf.textContent = plRef(view(), w); }
   else if (m[2] === 'xw' || m[2] === 'xf') d.x[Number(m[3])][m[2] === 'xw' ? 0 : 1] = v;
   else { d.o[Number(m[3])][m[2] === 'on' ? 0 : 1] = v; plAuto(w); }
 }
@@ -1062,10 +1066,17 @@ A.saveBefore = function () {
   if (anyAk) d.ak = ak;
   var toPeople = peopleOpen(); saveEntry('dbefore', '', d); setStepSkip('before', false); S.notice = ''; go(toPeople ? 'people' : 'today');
 };
+A.dnAsk = function () { S.f.ask = !S.f.ask; S.keepScroll = true; render(); if (S.f.ask) { var el = document.getElementById('dn'); if (el && !el.value) try { el.focus({ preventScroll: true }); } catch (e) {} } };
+/* the office marks a request of the kitchen as answered: the comment stays as written, with its author */
+A.askDone = function (el) {
+  var c = el.getAttribute('data-id'), d = el.getAttribute('data-d'), n = eatGet(view(), 'dnote', c, d, ''); if (!n || !n.data.ask) return;
+  queue({ kind: 'entry', e: { type: 'dnote', centre: c, date: d, meal: '', data: { t: n.data.t, ask: true, ans: el.getAttribute('data-v') !== '0' }, by: n.by || '', byName: n.byName || '', at: nowIso() } }); okSignal(); S.keepScroll = true; render();
+};
 A.byFood = function () { S.f.byFood = !S.f.byFood; S.keepScroll = true; render(); };
 A.saveAfter = function () {
   var pr = afterPr(), prf = afterPrf();
   if (pr == null || pr < 0) { S.notice = 'Write the portions remained (0 if nothing remained).'; render(); return; }
+  if (S.f.ask && !String(S.f.dn || '').replace(/\s+/g, ' ').trim()) { S.notice = 'Write in the comment what the kitchen asks.'; render(); return; }
   var da = { pr: Math.round(pr) }; if (prf) da.prf = prf;
   /* beta 1.43: the portions remained are always counted at the end of the day, after the last meal (the dinner included) */
   da.when = 'end'; var gv = eatNum(S.f.q.gv), room = Math.round(pr);

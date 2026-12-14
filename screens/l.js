@@ -68,6 +68,16 @@ function plAuto(w) {
     d.q[id] = String(plRound(it, r * tot)); var el = document.getElementById('pl' + w + 'q' + id); if (el) el.value = d.q[id];
   }
   var sh = document.getElementById('plsh' + w); if (sh) sh.innerHTML = plShares(db, w);
+  var rf = document.getElementById('plrf' + w); if (rf) rf.textContent = plRef(db, w);
+}
+/* beta 1.56: what the reference gives for the people of the day, under its foods: "Reference for 213 people: 3 chickens + 34 kg of pork" */
+function plRef(db, w) {
+  var d = S.f.pld[w], tot = plTotal(d), date = eatAddDays(S.f.plw, w), q = {}, id; for (id in d.q) q[id] = Number(d.q[id]) || 0;
+  var n = eatRefNeed(db, date, tot, q), parts = [];
+  /* pork and chicken together and the chickens cover everybody: no pork left to say */
+  var full = n.chk != null && n.prk === 0;
+  if (n.chk != null) parts.push(qtyUnit(n.chk, 'chickens')); if (n.prk != null && !full) parts.push(fmt(n.prk) + ' kg of pork');
+  return parts.length ? 'Reference for ' + plural(tot, 'person', 'people') + ': ' + parts.join(' + ') + ' (' + refWords(db, date) + ').' + (full ? ' The chickens of the menu are enough for everybody.' : '') : '';
 }
 /* the part of each food for the other places, from their people: "For Ukubalula (10 of 170): 0.5 trays of eggs" */
 function plShares(db, w) {
@@ -119,6 +129,7 @@ function plDay(db, c, w) {
     return '<div class="cyp-field"><label for="pl' + w + 'xw' + i + '">Something different: who, and what they eat</label><div class="inl">' + plInput('pl' + w + 'xw' + i, y[0], PLWD[w] + ', something different: who', true, 'Who') + plInput('pl' + w + 'xf' + i, y[1], PLWD[w] + ', something different: what they eat', true, 'What') + '</div></div>';
   }).join('') + btn('+ Something different for some people', 'data-a="plDiff" data-w="' + w + '"');
   return card(h3(dayName(date)) + field('Food of the day, the same for everybody', 'pl' + w + 'f', plInput('pl' + w + 'f', d.food, PLWD[w] + ': food of the day', true)) + ppl + oth + food +
+    '<p class="small" id="plrf' + w + '">' + esc(plRef(db, w)) + '</p>' +
     '<p class="small muted" id="plsh' + w + '">' + plShares(db, w) + '</p>' + diff, 'data-plday="' + w + '"');
 }
 SCREENS.plan = function () {

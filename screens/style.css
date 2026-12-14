@@ -270,4 +270,8 @@ body.cmpick main *:hover, body.cmpick nav *:hover { outline: 2px solid var(--dan
 .hmlb__n { display: block; margin: 2px 0 0; padding-left: 0; }
 .hmfig .hmfig__lab { color: var(--ink); font-weight: 600; font-size: 0.8125rem; }
 .hmfig__sub { margin-top: 2px; }
+/* beta 1.56: the order of the week on a phone, each food with its numbers one under the other */
+.ordfood + .ordfood { border-top: 1px solid var(--line); padding-top: var(--space-3); margin-top: var(--space-3); }
+.ordfood__n { display: flex; justify-content: space-between; gap: var(--space-3); padding: 2px 0; }
+.ordfood__n span:last-child { font-weight: 600; white-space: nowrap; }
 </style>

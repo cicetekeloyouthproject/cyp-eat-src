@@ -33,6 +33,14 @@ function homeTodo(db, cs, t) {
       (a.late || []).forEach(function (m) { out.push([3, c, tag('', 'Note'), wk + 'note ' + m.no + ' (' + esc(hmFood(db, m.id, m.n)) + ', ' + hmDay(m.date) + ') may have come after the weekly stock count.', 'Check the date on the paper note.', at]); });
     });
   });
+  /* beta 1.56 (Mauro, 14/12): the kitchen asks for a change in the comment of the day; it stays here until it is marked answered (4 weeks at most) */
+  cs.forEach(function (c) {
+    db.entries.forEach(function (e) {
+      if (e.del || e.type !== 'dnote' || e.centre !== c.id || !e.data.t || !e.data.ask || e.data.ans || e.date < eatAddDays(t, -28)) return;
+      var words = e.data.t.length > 140 ? e.data.t.slice(0, 137) + '…' : e.data.t;
+      out.push([2, c, tag('warn', 'Request'), 'The kitchen asks for a change (' + hmDay(e.date) + '): “' + esc(words) + '”', 'Mulenga decides. Then mark it as answered.', 'data-a="ovDay" data-id="' + c.id + '" data-d="' + e.date + '"']);
+    });
+  });
   if (inboxCount()) out.push([1, null, tag('warn', 'Photos'), plural(inboxCount(), 'photo', 'photos') + ' of delivery notes to check.', 'Open them and save the notes.', 'data-a="go" data-to="deliveries"']);
   var gaps = eatNoteGaps(db);
   if (gaps.length) out.push([2, null, tag('', 'Notes'), 'Some delivery note numbers were skipped: ' + esc(gapsText(gaps)) + '. Please check.', 'Find the paper notes and save them, or ask why the numbers were skipped.', 'data-a="go" data-to="deliveries"']);

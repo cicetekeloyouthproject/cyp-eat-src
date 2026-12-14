@@ -889,3 +889,45 @@ console.log('core tests 1.14: all passed');
   db = keep;
 }
 console.log('core tests 1.23: all passed');
+// beta 1.56 (handover of Maria Chiara, 14/12): chicken in 8 pieces from 14/12, the reference of the order, the request of the kitchen
+{
+  const keep = db, keepNow = now; db = C.eatNewDb(); now = '2026-12-14T08:00:00Z';
+  assert.equal(C.eatPortionSize(db, 'MIN', '2026-12-13', 'chk'), 0.1); assert.equal(C.eatPortionSize(db, 'MIN', '2026-12-14', 'chk'), 0.125);
+  assert.equal(C.eatChickenPieces('2026-11-24'), 10); assert.equal(C.eatChickenPieces('2027-01-05'), 8);
+  assert.equal(C.eatRefSize(db, 'prk', '2026-12-15'), 0.18); assert.equal(C.eatRefSize(db, 'egg', '2026-12-15'), null);
+  // Minsundu, Tuesday of December: 213 portions, 3 chickens for who does not eat pork: 189 portions of pork = 34 kg (the plan of Maria Chiara)
+  assert.deepEqual(C.eatRefNeed(db, '2026-12-15', 213, { prk: 34, chk: 3 }), { chk: 3, prk: 34 });
+  assert.deepEqual(C.eatRefNeed(db, '2026-12-15', 30, { prk: 6 }), { prk: 5.5 });   // Luigi: 30 portions, 5.4 kg, to the half kg
+  assert.deepEqual(C.eatRefNeed(db, '2026-12-15', 30, { chk: 2 }), { chk: 4 });     // chicken alone: 30 portions in 8 pieces
+  assert.deepEqual(C.eatRefNeed(db, '2026-12-15', 30, { egg: 2 }), {}); assert.deepEqual(C.eatRefNeed(db, '2026-12-15', 0, { prk: 6 }), {});
+  // the order of the week of 14/12 at Luigi: menu 6 kg of pork on Tuesday and Thursday for 30 people, eggs on Monday
+  assert.equal(C.eatOrder(db, 'LUI', '2026-12-14', '2026-12-14').has, false);
+  assert.ok(op('entry', { e: { type: 'plan', centre: 'LUI', date: '2026-12-07', meal: '', data: { days: { '0': { p: { Lunch: 30 }, o: {}, q: { egg: 2 }, food: 'Eggs' }, '1': { p: { Lunch: 30 }, o: {}, q: { prk: 6 }, food: 'Pork' }, '3': { p: { Lunch: 30 }, o: {}, q: { prk: 6 }, food: 'Pork' } } }, by: 'n1', byName: 'Anna', at: now } }).ok);
+  let o = C.eatOrder(db, 'LUI', '2026-12-14', '2026-12-14');
+  assert.equal(o.has, true); assert.equal(o.copied, '2026-12-07');   // no menu for the week: the last one
+  const prk = o.rows.filter(r => r.id === 'prk')[0], egg = o.rows.filter(r => r.id === 'egg')[0];
+  assert.equal(prk.menu, 12); assert.equal(prk.ref, 11); assert.equal(prk.usual, null); assert.equal(prk.got, 0);
+  assert.equal(egg.menu, 2); assert.equal(egg.ref, null); assert.equal(egg.usual, null);
+  // portions counted on the two Tuesdays and Thursdays before (holidays): 20 and 24, mean 22: 4 kg each day
+  for (const [d, n] of [['2026-12-08', 20], ['2026-12-10', 24]]) {
+    assert.ok(ent('dmenu', 'LUI', d, '', { meals: { Lunch: { mm: true, relish: ['prk'] } } }).ok);
+    assert.ok(ent('dbefore', 'LUI', d, '', { q: { prk: 5 }, nc: {}, u: {} }).ok);
+    assert.ok(ent('people', 'LUI', d, 'Lunch', { n: n, done: true }).ok);
+  }
+  const us = C.eatUsual(C.eatUsualDays(db, 'LUI', '2026-12-14'), '2026-12-15');
+  assert.equal(us.n, 20); assert.equal(us.wd, true); assert.equal(us.days, 1);
+  assert.equal(C.eatUsual(C.eatUsualDays(db, 'LUI', '2026-12-14'), '2026-12-16').n, 22);   // a Wednesday never counted: the mean of the counted days
+  assert.equal(C.eatUsual(C.eatUsualDays(db, 'LUI', '2026-12-14'), '2027-01-12'), null);    // a school day: no holiday day counts for it
+  assert.ok(op('entry', { e: { type: 'note', centre: 'LUI', date: '2026-12-14', meal: '', data: { no: '90001', q: { prk: 12 } }, by: 'n1', byName: 'Anna', at: now } }).ok);
+  o = C.eatOrder(db, 'LUI', '2026-12-14', '2026-12-14');
+  const p2 = o.rows.filter(r => r.id === 'prk')[0];
+  assert.equal(p2.usual, 4 + 4.5); assert.equal(p2.got, 12);   // Tuesday 20 portions: 3.6 kg, 4; Thursday 24: 4.32 kg, 4.5
+  assert.equal(C.eatOrder(db, 'LUI', '2026-12-21', '2026-12-14').rows.filter(r => r.id === 'prk')[0].got, null);   // next week: nothing delivered yet
+  // the request of the kitchen in the comment of the day
+  assert.ok(ent('dnote', 'LUI', '2026-12-14', '', { t: 'One more chicken on Friday', ask: true, ans: true, x: 1 }).ok);
+  assert.deepEqual(C.eatGet(db, 'dnote', 'LUI', '2026-12-14', '').data, { t: 'One more chicken on Friday', ask: true, ans: true });
+  assert.ok(ent('dnote', 'LUI', '2026-12-14', '', { t: 'Gas finished', ans: true }).ok); assert.deepEqual(C.eatGet(db, 'dnote', 'LUI', '2026-12-14', '').data, { t: 'Gas finished' });
+  assert.ok(ent('dnote', 'LUI', '2026-12-14', '', { t: '  ', ask: true }).ok); assert.deepEqual(C.eatGet(db, 'dnote', 'LUI', '2026-12-14', '').data, { t: '' });
+  db = keep; now = keepNow;
+}
+console.log('core tests 1.56: all passed');

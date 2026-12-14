@@ -550,11 +550,11 @@ with sync_playwright() as pw:
     for it in ['mm', 'egg', 'fsh', 'bea', 'sau', 'brd']: p.locator('[data-a="nc"][data-k="%s"]' % it).click()
     # beta 1.8 and 1.10 (Mauro, 26/11): no scale, and they count as they see it: whole chickens and cut pieces (8 in a small chicken), pork in bags, the mark "about"
     assert p.locator('#q_x_mm').count() == 0 and p.locator('[data-a="about"][data-k="fsh"]').count() == 0   # nothing more for a food not counted
-    dayOpen(p); t = body(p); assert 'And cut pieces (pieces)' in t and '1 chicken = how many pieces?' in t and 'And bags (bags)' in t and p.inner_text('#cv_chk') == '10 pieces = 1 chicken.', t[:3000]
-    p.fill('#q_chk', '20'); p.fill('#q_x_chk', '30'); p.wait_for_timeout(100); assert p.inner_text('#cv_chk') == 'All together: about 23 chickens', p.inner_text('#cv_chk')
-    p.fill('#bk_chk', '8'); p.fill('#q_x_chk', '32'); p.wait_for_timeout(100); assert p.inner_text('#cv_chk') == 'All together: about 24 chickens', p.inner_text('#cv_chk')
+    dayOpen(p); t = body(p); assert 'And cut pieces (pieces)' in t and '1 chicken = how many pieces?' in t and 'And bags (bags)' in t and p.inner_text('#cv_chk') == '8 pieces = 1 chicken.', t[:3000]
+    p.fill('#q_chk', '20'); p.fill('#q_x_chk', '30'); p.wait_for_timeout(100); assert p.inner_text('#cv_chk') == 'All together: about 23.75 chickens', p.inner_text('#cv_chk')   # beta 1.56: a chicken in 8 pieces
+    p.fill('#bk_chk', '10'); p.fill('#q_x_chk', '40'); p.wait_for_timeout(100); assert p.inner_text('#cv_chk') == 'All together: about 24 chickens', p.inner_text('#cv_chk')
     p.fill('#q_prk', '0'); p.fill('#q_x_prk', '3'); p.locator('[data-a="about"][data-k="prk"]').click(); p.wait_for_timeout(120)
-    assert p.inner_text('#cv_prk') == 'Write about how many kg one bag holds.' and p.input_value('#q_x_prk') == '3' and p.input_value('#q_x_chk') == '32'
+    assert p.inner_text('#cv_prk') == 'Write about how many kg one bag holds.' and p.input_value('#q_x_prk') == '3' and p.input_value('#q_x_chk') == '40'
     tapt(p, 'Save and carry to next week'); assert 'Write about how many kg one bag holds: Pork.' in body(p)
     p.fill('#bk_prk', '4'); p.wait_for_timeout(100); assert p.inner_text('#cv_prk') == 'All together: about 12 kg'
     # beta 1.50: the count says when it was made
@@ -562,8 +562,8 @@ with sync_playwright() as pw:
     p.locator('[data-a="countWhen"][data-w="end"]').click(); p.wait_for_timeout(100); tapt(p, 'Save and carry to next week'); p.wait_for_timeout(500)
     dayOpen(p); t = body(p); assert 'Stock in the fridge saved' in t, t[:1500]
     db = json.loads(urllib.request.urlopen(B + '/__dump').read()); ew = [e for e in db['entries'] if e['type'] == 'endweek' and e['centre'] == 'MIN' and not e.get('del')][0]['data']
-    assert ew['q']['chk'] == 24 and ew['q']['prk'] == 12 and ew['alt'] == {'chk': {'n': 32, 'u': 'pieces', 'w': 20, 'k': 8}, 'prk': {'n': 3, 'u': 'bags', 'k': 4}} and ew['ab'] == {'prk': True} and not any(k.startswith('x_') for k in ew['q']), ew
-    p.locator('.step[data-to="endweek"]').click(); p.wait_for_timeout(150); assert p.input_value('#q_chk') == '20' and p.input_value('#q_x_chk') == '32' and p.input_value('#bk_chk') == '8' and p.input_value('#bk_prk') == '4' and p.locator('[data-a="about"][data-k="prk"]').is_checked(); p.locator('main .bk').click(); p.wait_for_timeout(150)
+    assert ew['q']['chk'] == 24 and ew['q']['prk'] == 12 and ew['alt'] == {'chk': {'n': 40, 'u': 'pieces', 'w': 20, 'k': 10}, 'prk': {'n': 3, 'u': 'bags', 'k': 4}} and ew['ab'] == {'prk': True} and not any(k.startswith('x_') for k in ew['q']), ew
+    p.locator('.step[data-to="endweek"]').click(); p.wait_for_timeout(150); assert p.input_value('#q_chk') == '20' and p.input_value('#q_x_chk') == '40' and p.input_value('#bk_chk') == '10' and p.input_value('#bk_prk') == '4' and p.locator('[data-a="about"][data-k="prk"]').is_checked(); p.locator('main .bk').click(); p.wait_for_timeout(150)
     # balance: chickens ordered 48, left 24 -> 24; daily counts 23
     openAll(p); g = p.inner_text('.grid4'); assert 'Chicken' in g and '48' in g and '24' in g and '21.91' in g, g   # daily: 23 out, 10 of 210 portions left
     shot(p, '08c_week_done')

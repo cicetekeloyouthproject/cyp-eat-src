@@ -28,6 +28,8 @@ SCREENS.people = function () {
     '<div class="tapbox"><button class="tap s-' + st + '" data-a="tap" aria-label="Add one ' + 'portion' + (S.f.grp ? ' for ' + esc(S.f.grp) : '') + (pk && pks.length > 1 ? ', ' + esc(protName(db, pk).toLowerCase()) : '') + '"><span class="num big" id="cnt">' + n + '</span><span class="heading-2">' + (S.f.grp ? esc(S.f.grp) + ': +1' : (pk && pks.length > 1 ? esc(protName(db, pk)) + ': +1' : 'Tap: +1')) + '</span></button></div>' +
     (countMeals().length < 2 ? '<p class="heading-3 center">' + S.meal + ' · ' + esc(centreName(c)) + '</p>' : '') +
     '<div class="pst" id="pst" aria-live="polite">' + peopleStatus() + '</div>' +
+    /* beta 1.56 (Mauro, 14/12: "basta un disclaimer per l'operatore, conta staff, volontari, watchmen, esterni"): one line, no groups */
+    '<p class="small center" data-who>Count everyone who eats: children, staff, volunteers, watchmen, visitors.</p>' +
     '<div class="three">' + btn('+5', 'data-a="add" data-n="5"') + btn('+10', 'data-a="add" data-n="10"') + btn('Other', 'data-a="adding"') + '</div>' +
     (S.f.adding ? card(field('How many more portions? (counted by hand)', 'an', '<input id="an" class="cyp-input num" type="number" inputmode="numeric" min="1" data-f="an" data-focus>') + btn('Add', 'data-a="addOk"')) : '') +
     btn('Undo the last one', 'data-a="undo"') +

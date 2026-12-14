@@ -24,6 +24,32 @@ function planWeek(db, c) {
   return out;
 }
 function sg(n) { return n > 0 ? '+' + fmt(n) : fmt(n); }
+/* beta 1.56 (handover of Maria Chiara, 14/12; Mauro: the order inside the menu of the week, "di estrema facile lettura"): one row for each
+   food of the menu: what the menu writes, what the reference gives for the people of the menu and for the portions counted, what was delivered */
+function refWords(db, d) { var sp = eatRefSize(db, 'prk', d), sc = eatRefSize(db, 'chk', d); return (sp ? Math.round(sp * 1000) + ' g of pork a portion' : '') + (sp && sc ? ', ' : '') + (sc ? '1 chicken = ' + fmt(1 / sc) + ' pieces' : ''); }
+function orderState(r) {
+  if (r.usual == null) return '';
+  var d = Math.round((r.menu - r.usual) * 100) / 100;
+  return d > Math.max(0.5, EAT_TOL.store * r.usual) ? 'more' : (d < -Math.max(0.5, EAT_TOL.store * r.usual) ? 'less' : 'same');
+}
+function orderCard(db, c, monday, wide) {
+  var o = eatOrder(db, c.id, monday, todayStr()); if (!o.has) return '';
+  var q = function (it, v) { return v == null ? '–' : esc(qtyUnit(v, it.unit)); }, TG = { more: tag('warn', 'More than counted'), less: tag('', 'Less than counted'), same: tag('ok', 'In line'), '': '' };
+  var says = [], rows = o.rows.map(function (r) {
+    var it = eatItem(db, r.id), st = orderState(r);
+    if (st === 'more') says.push(esc(it.name) + ': the menu has ' + q(it, r.menu) + '. The portions counted need about ' + q(it, r.usual) + '.');
+    return { it: it, r: r, st: st };
+  });
+  var body = wide ? table([['Food'], ['In the menu', 1], ['For the people of the menu', 1], ['For the portions counted', 1], ['Delivered', 1], ['']], rows.map(function (x) { return [esc(x.it.name), q(x.it, x.r.menu), q(x.it, x.r.ref), q(x.it, x.r.usual), x.r.got == null ? 'Not yet' : q(x.it, x.r.got), TG[x.st]]; }), null, { dense: true })
+    /* on a phone: each food with its four numbers, one under the other */
+    : rows.map(function (x) {
+      var kv = [['In the menu', q(x.it, x.r.menu)]]; if (x.r.ref != null) kv.push(['For the people of the menu', q(x.it, x.r.ref)]); if (x.r.usual != null) kv.push(['For the portions counted', q(x.it, x.r.usual)]); kv.push(['Delivered', x.r.got == null ? 'Not yet' : q(x.it, x.r.got)]);
+      return '<div class="ordfood"><p class="body-strong">' + esc(x.it.name) + ' ' + TG[x.st] + '</p>' + kv.map(function (r) { return '<div class="ordfood__n"><span>' + r[0] + '</span><span class="num">' + r[1] + '</span></div>'; }).join('') + '</div>';
+    }).join('');
+  return card(h3('Order of the week') + (o.copied ? banner('', 'No menu saved for this week: the menu of the week of ' + dmy(o.copied) + ' is used.') : '') +
+    says.map(function (t) { return '<p class="body-strong">' + t + '</p>'; }).join('') + body +
+    small('Reference: ' + refWords(db, monday) + '. Portions counted: the mean of the last counted days of the same day of the week. Eggs, beans and mealie meal have no reference yet.'), 'data-order');
+}
 function planCard(db, cs, sel, wide) {
   if (!sel) return card(h3('Menu of the week') + small('The menu of the week of each kitchen against what happened: food taken out of the store and people counted at lunch.') + list(cs.map(function (c) {
     var w = planWeek(db, c.id);
@@ -287,7 +313,7 @@ SCREENS.settings = function () {
         var un = S.f['un_' + it.id] || it.unit, pack = un !== it.use, per = S.f['pe_' + it.id] != null ? S.f['pe_' + it.id] : (it.unit === un && it.per ? it.per : '');
         return '<div class="qrow rowform">' + field(esc(it.name) + ': counted in', 'un_' + it.id, '<select id="un_' + it.id + '" class="cyp-input" data-a-change="unitSel" data-id="' + it.id + '">' + [it.use].concat(EAT_PACKS.filter(function (u) { return u !== it.use && (u !== 'pieces' || it.use === 'kg'); })).map(function (u) { return '<option value="' + u + '"' + (u === un ? ' selected' : '') + '>' + esc(unitOne(u)) + '</option>'; }).join('') + '</select>') +
           (pack ? field('1 ' + esc(unitOne(un)) + ' = (' + esc(it.use) + ')', 'pe_' + it.id, '<input id="pe_' + it.id + '" class="cyp-input num" type="text" inputmode="decimal" value="' + esc(String(per)) + '" data-f="pe_' + it.id + '">') : '') +
-          field('1 portion = (' + esc(it.use) + ')', 'po_' + it.id, '<input id="po_' + it.id + '" class="cyp-input num" type="text" inputmode="decimal" placeholder="' + (it.id === 'chk' ? '0.1' : 'from the menu of the week') + '" value="' + esc(String(S.f['po_' + it.id] != null ? S.f['po_' + it.id] : (it.portion > 0 ? it.portion : ''))) + '" data-f="po_' + it.id + '">') + '</div>';
+          field('1 portion = (' + esc(it.use) + ')', 'po_' + it.id, '<input id="po_' + it.id + '" class="cyp-input num" type="text" inputmode="decimal" placeholder="' + (it.id === 'chk' ? '0.125' : (EAT_REF[it.id] ? String(EAT_REF[it.id]) : 'from the menu of the week')) + '" value="' + esc(String(S.f['po_' + it.id] != null ? S.f['po_' + it.id] : (it.portion > 0 ? it.portion : ''))) + '" data-f="po_' + it.id + '">') + '</div>';
       }).join('') + btn('Save the units', 'data-a="saveUnits"', 'primary block'));
     },
     places: function () { return placesCard(db); },

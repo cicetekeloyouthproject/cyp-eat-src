@@ -91,10 +91,10 @@ function countScreen() {
 }
 
 /* the count of the fridge as the cook sees it: next to the store unit, chicken also in cut pieces, kg foods also in bags,
-   foods kept in bags or trays also loose (kg of mealie meal, eggs). k: pieces in a chicken (10 if not written) or kg in a bag (must be written) */
-var PIECES_IN_CHICKEN = 10;
+   foods kept in bags or trays also loose (kg of mealie meal, eggs). k: pieces in a chicken (8 if not written; 10 before beta 1.56) or kg in a bag (must be written) */
+var PIECES_IN_CHICKEN = 8;
 function countAlt(it) {
-  if (it.id === 'chk') return { u: 'pieces', label: 'And cut pieces', unit: 'pieces', step: 1, ask: '1 chicken = how many pieces?', def: PIECES_IN_CHICKEN, hint: 'Small chickens are cut in 8. The app keeps it for next week.' };
+  if (it.id === 'chk') return { u: 'pieces', label: 'And cut pieces', unit: 'pieces', step: 1, ask: '1 chicken = how many pieces?', def: PIECES_IN_CHICKEN, hint: 'A chicken is cut in 8 pieces. Change it only if this kitchen cuts it differently.' };
   if (it.unit === 'kg') return { u: 'bags', label: 'And bags', unit: 'bags', step: 1, ask: '1 bag of ' + esc(it.name.toLowerCase()) + ' = about how many kg?', hint: 'Ask the cook, or lift one bag. The app keeps it for next week.' };
   if (it.unit !== it.use && it.per > 0) return { u: 'loose', label: 'And loose ' + it.use, unit: it.use, step: stepOf(it.use), per: it.per };
   return null;
@@ -118,7 +118,7 @@ function countConvLine(it) {
 }
 /* the kg of one bag, or the pieces of one chicken, at a centre: from its last count that wrote it */
 function lastBagKg(db, c, id) {
-  var last = null; db.entries.forEach(function (e) { if (e.del || (e.type !== 'endweek' && e.type !== 'startweek') || e.centre !== c || !e.data.alt || !e.data.alt[id] || !e.data.alt[id].k) return; if (!last || e.date > last.date) last = e; });
+  var last = null; db.entries.forEach(function (e) { if (e.del || (e.type !== 'endweek' && e.type !== 'startweek') || e.centre !== c || (id === 'chk' && e.date < EAT_CHK8) || !e.data.alt || !e.data.alt[id] || !e.data.alt[id].k) return; if (!last || e.date > last.date) last = e; });
   return last ? last.data.alt[id].k : null;
 }
 SCREENS.startweek = countScreen;

@@ -16,7 +16,7 @@ SCREENS.after = function () {
     /* beta 1.44 (Mauro, 3/12: "the leftovers page: many words, little clarity"): the number to write, then the day in four numbers
        (cooked, eaten, left, not accounted), the comment; the rest closed under its title */
     card(qRow('pr', 'Portions left at the end of the day', 'portions', S.f.q.pr, undefined, 1) + small(din != null ? 'After dinner (sapa): cooked and not served.' : 'After the last meal: cooked and not served.')) +
-    '<div id="din">' + dayNumbers() + '</div>' +
+    '<div id="din">' + dayNumbers() + '</div>' + '<div data-keep>' + keepHint(db, c, S.date) + '</div>' +
     /* beta 1.39 (Giovanni, Nkwazi 2/12; Mauro: a space for comments): the comment of the day */
     dayNoteCard() + byFoodCard(db, b) +
     /* beta 1.34 (Michelle, Luigi 1/12): the portions given to eat today are not wasted */
@@ -27,17 +27,40 @@ SCREENS.after = function () {
 };
 /* beta 1.32 (Mauro, 2/12: "a comment section in the leftovers, so they comment anything unusual at the end of the day, for example
    Nkwazi didn't have enough to feed 144 people and had no leftovers"): one comment for the day of the centre, saved with the leftovers */
+/* beta 1.56 (handover of Maria Chiara, 14/12: "aiutare Gertrude a tenere porzioni per il venerdi"; Mauro: "perfetto"): one or two days before
+   a day of the week that is a quarter above the other days (two counts at least), a reminder to keep the portions left */
+var KEEP = { k: '', v: '' };
+function keepHint(db, c, d) {
+  var key = c + '|' + d + '|' + db.entries.length; if (KEEP.k === key) return KEEP.v;
+  var list = eatUsualDays(db, c, eatAddDays(d, 1)), out = '';
+  for (var i = 1; i <= 2 && !out; i++) {
+    var day = eatAddDays(d, i), us = eatUsual(list, day), hol = !!eatHoliday(day), w = eatWeekday(day);
+    var rest = list.filter(function (x) { return x.hol === hol && x.wd !== w; }).slice(-20).map(function (x) { return x.n; });
+    if (!us || !us.wd || us.days < 2 || rest.length < 3) continue;
+    var m = rest.reduce(function (s, x) { return s + x; }, 0) / rest.length;
+    if (us.n >= 1.25 * m) out = banner('', '<b>' + WDFULL[w] + ' is a full day here</b>: about ' + nf(us.n) + ' portions, about ' + nf(m) + ' on the other days. Keep the portions left for ' + WDFULL[w] + '.');
+  }
+  KEEP = { k: key, v: out }; return out;
+}
+var WDFULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 function dayNoteCard() {
   return card(field('Anything unusual today? Why?', 'dn', '<textarea id="dn" class="cyp-input" data-f="dn" maxlength="600" rows="3" placeholder="For example: not counted, the staff told me; the food was not enough for everyone…">' + esc(S.f.dn || '') + '</textarea>') +
-    small('The office reads it with the numbers of the day.'));
+    small('The office reads it with the numbers of the day.') +
+    /* beta 1.56 (Mauro, 14/12: "variante leggera", no new button): who writes the Daily ticks it for the head cook; Mulenga decides */
+    choice('', [{ l: 'The kitchen asks for a change', on: !!S.f.ask, at: 'data-a="dnAsk"' }], { many: true, aria: 'The kitchen asks for a change' }) +
+    (S.f.ask ? small('Write above what the kitchen asks: more or less of a food, another day. The office sees it and Mulenga decides.') : ''));
 }
+function dayNoteAsk(db, c, d) { var n = eatGet(db, 'dnote', c, d, ''); return !!(n && n.data && n.data.t && n.data.ask); }
 function dayNoteText(db, c, d) { var n = eatGet(db, 'dnote', c, d, ''); return n && n.data && n.data.t ? n.data.t : ''; }
 /* saved only when it changed; an empty box takes a comment out */
 function saveDayNote() {
   if (!S.f || S.f.dn == null) return;
   var t = String(S.f.dn).replace(/\s+/g, ' ').trim(), had = eatGet(view(), 'dnote', S.sess.centre, S.date, '');
-  if (t === dayNoteText(view(), S.sess.centre, S.date) || (!t && !had)) return;
-  saveEntry('dnote', '', { t: t });
+  var ask = !!S.f.ask && !!t, same = t === dayNoteText(view(), S.sess.centre, S.date);
+  if ((same && ask === dayNoteAsk(view(), S.sess.centre, S.date)) || (!t && !had)) return;
+  /* the same words and the same request keep "answered"; new words ask again */
+  var dn = { t: t }; if (ask) { dn.ask = true; if (same && had && had.data.ans) dn.ans = true; }
+  saveEntry('dnote', '', dn);
 }
 /* beta 1.12 (Letizia, 26/11: "the person encoding has to have the option to encode each meal quantity in portions: ex: 10 nshima, 6 fish, 30 pork"):
    the portions remained of each food, when the foods did not remain the same. A food left empty follows the portions remained */

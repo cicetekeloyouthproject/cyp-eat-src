@@ -38,7 +38,7 @@ function altWords_(it, a) {
 }
 function details_(db, e) {
   var d = e.data || {}, parts = [], id, it;
-  if (e.type === 'dnote') return d.t || '(comment taken out)';
+  if (e.type === 'dnote') return d.t ? d.t + (d.ask ? ' [The kitchen asks for a change' + (d.ans ? ': answered' : '') + ']' : '') : '(comment taken out)';
   if (e.type === 'dvalid') return d.ok ? 'Validated by the office' : 'Validation taken back';
   if (e.type === 'menu') {
     if (d.mm) parts.push(e.meal === 'Breakfast' ? 'Porridge' : 'Nshima');
