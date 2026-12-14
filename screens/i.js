@@ -1,6 +1,6 @@
 SCREENS.before = function () {
   var db = view(), f = S.f, more = db.items.filter(function (it) { return f.rows.indexOf(it.id) < 0; });
-  return backLink() + title('Quantities for today') + dayTitle() + skipNote('before') + helpFold('<p>Write the food taken out of the store and the cold room for the meals of today, in kg, bags or trays. A half or a quarter: tap ½ or ¼, or write 0.5 or 0.25.</p>' + (WIDE.matches ? '' : '<p>' + COOKED_HELP + '</p>')) +
+  return backLink() + title('Quantities for today') + dayTitle() + skipNote('before') + helpFold('<p>Write the food taken out of the store and the fridge for the meals of today, in kg, bags or trays. For a half or a quarter, tap ½ or ¼.</p>' + (WIDE.matches ? '' : '<p>' + COOKED_HELP + '</p>')) +
     (othersOf(db, S.sess.centre, S.date).length ? banner('', 'Write all the food taken out today, also the food cooked here for ' + othersWords(db, S.sess.centre, S.date) + '.') : '') +
     cookedCard(db) +
     card(f.rows.length ? foodRowsHtml(f, false) : '<p class="muted">No food on the menu.</p>') +
@@ -20,8 +20,8 @@ SCREENS.after = function () {
     /* beta 1.39 (Giovanni, Nkwazi 2/12; Mauro: a space for comments): the comment of the day */
     dayNoteCard() + byFoodCard(db, b) +
     /* beta 1.34 (Michelle, Luigi 1/12): the portions given to eat today are not wasted */
-    fold('gv', 'Given some away?', eatNum(S.f.q.gv) > 0 ? plural(Math.round(eatNum(S.f.q.gv)), 'portion', 'portions') : '', card(qRow('gv', 'Of these, given away today', 'portions', S.f.q.gv, undefined, 1) +
-      small('For example to the children or the guard of the night. They count as eaten, not as left.')), true) +
+    fold('gv', 'Portions given away', eatNum(S.f.q.gv) > 0 ? plural(Math.round(eatNum(S.f.q.gv)), 'portion', 'portions') : '', card(qRow('gv', 'Of these, given away today', 'portions', S.f.q.gv, undefined, 1) +
+      small('To the children or the night guard, for example. They count as eaten.')), true) +
     fold('food', 'Food a portion', '', '<div class="cyp-card" id="bal">' + balanceHtml() + '</div>', true) +
     btn('Save', 'data-a="saveAfter"', 'primary block') + skipBtn('after');
 };
@@ -44,11 +44,11 @@ function keepHint(db, c, d) {
 }
 var WDFULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 function dayNoteCard() {
-  return card(field('Anything unusual today? Why?', 'dn', '<textarea id="dn" class="cyp-input" data-f="dn" maxlength="600" rows="3" placeholder="For example: not counted, the staff told me; the food was not enough for everyone…">' + esc(S.f.dn || '') + '</textarea>') +
+  return card(field('Something unusual today, and why', 'dn', '<textarea id="dn" class="cyp-input" data-f="dn" maxlength="600" rows="3" placeholder="For example: not counted, the staff told me; the food was not enough for everyone…">' + esc(S.f.dn || '') + '</textarea>') +
     small('The office reads it with the numbers of the day.') +
     /* beta 1.56 (Mauro, 14/12: "variante leggera", no new button): who writes the Daily ticks it for the head cook; Mulenga decides */
     choice('', [{ l: 'The kitchen asks for a change', on: !!S.f.ask, at: 'data-a="dnAsk"' }], { many: true, aria: 'The kitchen asks for a change' }) +
-    (S.f.ask ? small('Write above what the kitchen asks: more or less of a food, another day. The office sees it and Mulenga decides.') : ''));
+    (S.f.ask ? small('Write what the kitchen asks: more or less of a food, another day. The office sees it and Mulenga decides.') : ''));
 }
 function dayNoteAsk(db, c, d) { var n = eatGet(db, 'dnote', c, d, ''); return !!(n && n.data && n.data.t && n.data.ask); }
 function dayNoteText(db, c, d) { var n = eatGet(db, 'dnote', c, d, ''); return n && n.data && n.data.t ? n.data.t : ''; }
@@ -85,9 +85,9 @@ function leftFoods(db, b) {
 }
 function byFoodCard(db, b) {
   var its = leftFoods(db, b); if (its.length < 2) return '';
-  return card(choice('', [{ l: 'The foods did not remain the same: write each food', on: !!S.f.byFood, at: 'data-a="byFood"' }], { many: true, aria: 'Portions remained of each food' }) +
+  return card(choice('', [{ l: 'The foods left were not the same. Write each food', on: !!S.f.byFood, at: 'data-a="byFood"' }], { many: true, aria: 'Portions remained of each food' }) +
     (S.f.byFood ? its.map(function (it) { return qRow('pf_' + it.id, foodWord(it), 'portions', S.f.q['pf_' + it.id], undefined, 1).replace('placeholder="0"', 'placeholder="' + (eatNum(S.f.q.pr) == null ? 0 : Math.round(eatNum(S.f.q.pr))) + '"'); }).join('') +
-      small('Example: 10 nshima, 6 fish, 30 pork. A food left empty (in grey) follows the portions remained above.') : ''));
+      small('Example: 10 nshima, 6 fish, 30 pork. An empty food (grey) takes the portions remained above.') : ''));
 }
 /* the portions remained of each food as they would be saved, or null */
 function afterPrf() {
@@ -126,7 +126,7 @@ function dayNumbers() {
     row('Cooked', u.cookedP != null ? u.cookedP : '–', u.cookedP != null ? '' : 'Write it in Quantities') +
     row('Eaten', u.base != null ? u.base : '–', u.base ? eatenWords(db, c, u) : '') +
     row('Left', u.remained != null ? u.leftPortions : '–', u.remained == null ? 'Write it above' : '') +
-    row('Not accounted', ua == null ? '–' : ua, ua == null ? '' : (ua === 0 ? tag('ok', 'All accounted for') : (ua > 0 ? tag('warn', ua + ' portions not explained') : tag('warn', (-ua) + ' more than cooked'))), 'daynum__r--tot') +
+    row('Not accounted', ua == null ? '–' : ua, ua == null ? '' : (ua === 0 ? tag('ok', 'All accounted for') : (ua > 0 ? tag('warn', ua + ' portions not accounted') : tag('warn', (-ua) + ' more than cooked'))), 'daynum__r--tot') +
     '</div>', 'data-daynum');
 }
 function balanceHtml() {
@@ -160,23 +160,23 @@ function planPortions(db, c, d) {
 function ppCard(db) {
   var ids = S.f.rows.filter(function (id) { var it = eatItem(db, id); return it && it.relish; });
   if (ids.length < 2) return '';
-  return card(h3('Not everyone ate the same food?') + '<p class="small muted">If some had one food and some another (pork, and chicken for who does not eat pork), write how many portions had each food. Leave it empty for a food that every portion had.</p>' +
+  return card(h3('Different foods for some people') + '<p class="small muted">Some had one food and some another (pork, and chicken for who does not eat pork). Write the portions of each food. Leave empty a food that every portion had.</p>' +
     ids.map(function (id) { return qRow('pp_' + id, 'Portions with ' + eatItem(db, id).name.toLowerCase(), 'portions', S.f.q['pp_' + id], undefined, 1); }).join(''));
 }
-var COOKED_HELP = 'Portions cooked: count all the portions cooked today, every meal, supper and the kitchen staff included, and any food cooked for others. If the cook does not know how many, leave it empty: the portions eaten and left still count.';
+var COOKED_HELP = 'Count every portion cooked today: every meal, supper, the kitchen staff and food cooked for others. If the cook does not know, leave it empty.';
 function cookedCard(db) {
   return card(h3('Portions cooked today') + (WIDE.matches ? '<p class="small muted">' + COOKED_HELP + '</p>' : '') +
     qRow('pc', 'Portions cooked', 'portions', S.f.q.pc, undefined, 1) + '<div id="pcm">' + cookedMatch(db) + '</div>');
 }
 function cookedMatch(db) {
   var pp = planPortions(db, S.sess.centre, S.date), n = eatNum(S.f.q.pc);
-  if (!pp) return small('No menu of the week for today: nothing to compare with.');
+  if (!pp) return small('No menu of the week for today.');
   var line = 'Menu of the week: ' + plural(pp.tot, 'portion', 'portions') + ' (' + esc(pp.words) + ').';
   if (n == null) return small(line);
   var d = Math.round(n) - pp.tot;
   if (!d) return small(line) + '<p>' + tag('ok', 'Matches the menu of the week') + '</p>';
   return small(line) + '<p>' + tag('warn', Math.abs(d) + (d > 0 ? ' more' : ' fewer') + ' than the menu of the week') + '</p>' +
-    field(d > 0 ? 'Why more portions than the menu of the week?' : 'Why fewer portions than the menu of the week?', 'pcw', '<input id="pcw" class="cyp-input" type="text" maxlength="300" data-f="pcw" value="' + esc(S.f.pcw || '') + '">');
+    field(d > 0 ? 'Reason for more portions than the menu of the week' : 'Reason for fewer portions than the menu of the week', 'pcw', '<input id="pcw" class="cyp-input" type="text" maxlength="300" data-f="pcw" value="' + esc(S.f.pcw || '') + '">');
 }
 /* ---------- delivery notes: one person copies the Self Reliance notes once a week ---------- */
 function noteItems(db, q) { var p = []; db.items.forEach(function (it) { if (q[it.id] != null) p.push(it.name + ' ' + fmt(q[it.id]) + ' ' + it.unit); }); return p.join(' · '); }

@@ -17,17 +17,17 @@ SCREENS.menu = function () {
     (cooks.length ? choice('', cooks.map(function (n) { return { l: esc(n), on: f.cook === n, at: 'data-a="cook" data-n="' + esc(n) + '"' }; }), { aria: 'Head cook', name: 'cook', cols: cooks.length > 3 ? 2 : 0 }) : '') +
     field(cooks.length ? 'Or write the name' : 'Name of the head cook', 'ck', '<input id="ck" class="cyp-input" type="text" data-f="cook" value="' + esc(f.cook || '') + '">'));
   var both = sameDinner(f.meals);
-  return backLink() + title('What do we eat today?') + dayTitle() + skipNote('menu') + cookCard + centreMeals().map(function (m) {
+  return backLink() + title('Menu of today') + dayTitle() + skipNote('menu') + cookCard + centreMeals().map(function (m) {
     var x = f.meals[m];
     if (both && m === 'Dinner') return '';
     if (m === 'Breakfast') return card(h3('Breakfast') +
       choice('', [{ l: 'Porridge', on: !!x.mm, at: 'data-a="bfm" data-v="mm"' }, { l: 'Other', on: !!x.isOther, at: 'data-a="bfm" data-v="other"' }], { aria: 'Breakfast', name: 'bf' }) +
-      (x.isOther ? field('What is it?', 'bfo', '<input id="bfo" class="cyp-input" type="text" data-mv="Breakfast" data-k="other" value="' + esc(x.other) + '">', 'Bread, tea…') : ''));
+      (x.isOther ? field('Name of the food', 'bfo', '<input id="bfo" class="cyp-input" type="text" data-mv="Breakfast" data-k="other" value="' + esc(x.other) + '">', 'Bread, tea…') : ''));
     return card(h3(both && m === 'Lunch' ? 'Lunch and dinner' : m) + (plan ? small(WD[eatWeekday(S.date)] + ' plan: ' + esc(plan.name.toLowerCase())) : '') +
       choice('', [{ l: 'Nshima', on: !!x.mm, at: 'data-a="mmm" data-m="' + m + '"' }], { many: true, aria: 'Nshima' }) +
       choice('Protein', relish.map(function (it) { return { l: esc(it.name), on: x.relish.indexOf(it.id) >= 0, at: 'data-a="rel" data-m="' + m + '" data-id="' + it.id + '"' }; }).concat([{ l: 'Other', on: !!x.isOther, at: 'data-a="relo" data-m="' + m + '"' }]), { many: true, cols: 2 }) +
       /* beta 1.13 (Mauro, 27/11: "today beans, and who does not want them eats vegetables") */
-      (x.isOther ? field('Other: what is it?', 'oth_' + m, '<input id="oth_' + m + '" class="cyp-input" type="text" data-mv="' + m + '" data-k="other" value="' + esc(x.other || '') + '">', 'For who does not eat the protein of the day. Vegetables, soya…') : ''));   /* no vegetables (Daniela, 26/11: "vegetables we don't care for now") */
+      (x.isOther ? field('Other food', 'oth_' + m, '<input id="oth_' + m + '" class="cyp-input" type="text" data-mv="' + m + '" data-k="other" value="' + esc(x.other || '') + '">', 'For who does not eat the protein of the day. Vegetables, soya…') : ''));   /* no vegetables (Daniela, 26/11: "vegetables we don't care for now") */
   }).join('') + btn('Next: quantities for today', 'data-a="saveMenu"', 'primary block') + skipBtn('menu');
 };
 function foodRowsHtml(f, after) {

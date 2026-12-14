@@ -1,9 +1,9 @@
 SCREENS.deliveries = function () {
   var db = view(), mon = S.week, notes = eatNotes(db, mon, eatAddDays(mon, 6)), gaps = eatNoteGaps(db);
-  var out = (S.sess.mode === 'admin' ? backBtn('overview', 'Overview') : weekLink()) + title('Delivery notes') + '<p class="muted">Copy the delivery notes of Self Reliance, one by one, once a week.</p>' + weekBar() +
+  var out = (S.sess.mode === 'admin' ? backBtn('overview', 'Overview') : weekLink()) + title('Delivery notes') + '<p class="muted">Copy the delivery notes of Self Reliance once a week, one by one.</p>' + weekBar() +
     btn('Add a delivery note', 'data-a="noteNew"', 'primary block') + inboxCard();
   /* beta 1.47 (Mauro, 7/12: "quelle che mi segnali come mancanti non le capisco") */
-  if (gaps.length) out += banner('danger', 'Missing notes: ' + gapsText(gaps) + '. The notes before and after these numbers are saved, these are not. Find them in the booklet and save them, or ask for a photo. A note torn or cancelled on paper: write it in a comment.');
+  if (gaps.length) out += banner('danger', 'Missing notes: ' + gapsText(gaps) + '. The notes before and after these numbers are saved. Find these in the booklet and save them, or ask for a photo. Write a torn or cancelled note in a comment.');
   var any = false;
   places(db).forEach(function (c) {
     var ns = notes.filter(function (n) { return eatNoteHas(n, c.id); }); if (!ns.length) return; any = true;
@@ -24,14 +24,14 @@ SCREENS.note = function () {
     (f.photo && !(S.rd && f.rdId === S.rd.id) ? '<a class="cyp-btn" target="_blank" rel="noopener" href="https://drive.google.com/file/d/' + esc(f.photo) + '/view">' + ic('camera') + L('See the photo of the note') + '</a>' : '') +
     card(field(L('Note number (the red number)'), 'nno', '<input id="nno" class="cyp-input num" type="text" inputmode="numeric" autocomplete="off" data-f="no" value="' + esc(f.no) + '"' + (f.orig ? '' : ' data-focus') + '>') +
       field(L('Date on the note'), 'ndt', '<input id="ndt" class="cyp-input" type="date" max="' + t + '" data-f="date" value="' + esc(f.date) + '">') + noteDateNote(db, f)) +
-    card(pl.length > 3 ? selectField(L(dl ? 'Who is the note for?' : 'Centre'), 'ncen', (f.centre ? [] : [['', L('Choose')]]).concat(pl.map(function (c) { return [c.id, shown(c.name)]; })), f.centre, 'noteCentreSel')
-      : choice(L(dl ? 'Who is the note for?' : 'Centre'), pl.map(function (c) { return { l: esc(shown(c.name)), on: c.id === f.centre, at: 'data-a="noteCentre" data-id="' + c.id + '"' }; }), { name: 'ncen' })) +
+    card(pl.length > 3 ? selectField(L(dl ? 'The note is for' : 'Centre'), 'ncen', (f.centre ? [] : [['', L('Choose')]]).concat(pl.map(function (c) { return [c.id, shown(c.name)]; })), f.centre, 'noteCentreSel')
+      : choice(L(dl ? 'The note is for' : 'Centre'), pl.map(function (c) { return { l: esc(shown(c.name)), on: c.id === f.centre, at: 'data-a="noteCentre" data-id="' + c.id + '"' }; }), { name: 'ncen' })) +
     card(h3(L('What is on the note')) + stock.map(function (it) { return qRow(it.id, foodName(it), it.unit, f.q[it.id], undefined, stepOf(it.unit)); }).join('') + noteOdd(db, f)) +
     /* beta 1.47 (Mauro, 7/12: "apart for another place non si capisce benissimo perché ogni tanto è già fillata"): closed until it is needed;
        the place and the food start empty; once both are chosen, the quantity is estimated from the last notes of the two places */
-    fold('noteparts', L('A part for another place') + ((f.parts || []).length ? ': ' + esc(partsText(db, f.parts)) : ''), (f.parts || []).length ? '' : L('Only when the note says that some of it goes to another place.'),
-      small(L('When the note says, for example, "02 chickens for Chinika House", or is for two places. The quantities above stay the whole note.')) +
-      ((f.parts || []).length ? list(f.parts.map(function (pt, i) { return row('', esc(partsText(db, [pt])), pt.est ? L('Estimated from the last notes of the two places: check it.') : '', '<button class="cyp-btn" data-a="partOff" data-i="' + i + '">Remove</button>'); }).join('')) : '') +
+    fold('noteparts', L('A part for another place') + ((f.parts || []).length ? ': ' + esc(partsText(db, f.parts)) : ''), (f.parts || []).length ? '' : L('Only when the note sends part of it to another place.'),
+      small(L('For example "02 chickens for Chinika House", or a note for two places. The quantities above stay the whole note.')) +
+      ((f.parts || []).length ? list(f.parts.map(function (pt, i) { return row('', esc(partsText(db, [pt])), pt.est ? L('Estimated from the last notes of the two places. Check it.') : '', '<button class="cyp-btn" data-a="partOff" data-i="' + i + '">Remove</button>'); }).join('')) : '') +
       field(L('Place'), 'pto', '<select id="pto" class="cyp-input" data-a-change="partPick"><option value="">' + L('Choose') + '</option>' + others.map(function (c) { return '<option value="' + c.id + '"' + (f.pto === c.id ? ' selected' : '') + '>' + esc(shown(c.name)) + '</option>'; }).join('') + '</select>') +
       field(L('Food of the part'), 'pit', '<select id="pit" class="cyp-input" data-a-change="partPick"><option value="">' + L('Choose') + '</option>' + stock.filter(function (it) { return eatNum(f.q[it.id]) > 0; }).map(function (it) { return '<option value="' + it.id + '"' + (f.pit === it.id ? ' selected' : '') + '>' + esc(foodName(it)) + ' (' + esc(it.unit) + ')</option>'; }).join('') + '</select>') +
       field(L('Quantity of the part'), 'pqt', '<input id="pqt" class="cyp-input num" type="text" inputmode="decimal" value="' + esc(f.pqt || '') + '">', f.pqtGuess ? L('Estimated from the last notes') + ' (' + esc(centreName(f.centre)) + ' ' + (f.pqtGuess.a == null ? '–' : f.pqtGuess.a) + ', ' + esc(centreName(f.pto)) + ' ' + (f.pqtGuess.b == null ? '–' : f.pqtGuess.b) + ' ' + L('on average') + '): ' + L('check it.') : '') +
@@ -45,12 +45,12 @@ SCREENS.note = function () {
 /* beta 1.47: what was done with the date read on the photo, and a date before the note saved just before (a note written later) */
 function noteDateNote(db, f) {
   var out = '', sd = function (d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : ''; };
-  var how = f.dateFrom === 'swap' ? ' (day and month swapped)' : (f.dateFrom === 'order' ? ' (one digit changed, to fall between the notes saved before and after this number)' : (f.dateFrom === 'next' ? ' (the date of note ' + esc(f.dateNear) + ', saved just after)' : ' (the day of the photo)'));
-  if (f.dateWas && f.date && f.dateWas !== f.date) out += banner('warn', 'The photo seems to say ' + sd(f.dateWas) + (f.dateWhy === 'after' ? ', after the day of the photo' : (f.dateWhy === 'order' ? ', long before the note saved just before' : ', too long ago')) + ': the date was set to ' + sd(f.date) + how + '. Check it with the picture.');
-  else if (f.dateWhy === 'none' && S.rd && f.rdId === S.rd.id) out += banner('warn', 'The date could not be read: it was set to ' + sd(f.date) + how + '. Check it with the picture.');
-  if (f.noGuess && f.no) out += banner('warn', 'The red number could not be read: ' + esc(f.no) + ' is the next number of the booklet used last. Check it with the picture.');
+  var how = f.dateFrom === 'swap' ? ' (day and month swapped)' : (f.dateFrom === 'order' ? ' (one digit changed, to fit between the notes saved before and after)' : (f.dateFrom === 'next' ? ' (the date of note ' + esc(f.dateNear) + ', saved just after)' : ' (the day of the photo)'));
+  if (f.dateWas && f.date && f.dateWas !== f.date) out += banner('warn', 'The photo seems to say ' + sd(f.dateWas) + (f.dateWhy === 'after' ? ', after the day of the photo' : (f.dateWhy === 'order' ? ', long before the note saved just before' : ', too long ago')) + ': the date was set to ' + sd(f.date) + how + '. Check it with the photo.');
+  else if (f.dateWhy === 'none' && S.rd && f.rdId === S.rd.id) out += banner('warn', 'Date not read. Set to ' + sd(f.date) + how + '. Check it with the photo.');
+  if (f.noGuess && f.no) out += banner('warn', 'Red number not read. ' + esc(f.no) + ' is the next number of the booklet used last. Check it with the photo.');
   var nr = f.no && f.date ? eatNoteNear(db, f.no) : null;
-  if (nr && nr.prev && f.date < nr.prev.date) out += small('Note ' + esc(nr.prev.no) + ' is of ' + sd(nr.prev.date) + ': this date is earlier. Right if the note was written later (back dated); otherwise check it.');
+  if (nr && nr.prev && f.date < nr.prev.date) out += small('Note ' + esc(nr.prev.no) + ' is of ' + sd(nr.prev.date) + ': this date is earlier. Right if the note was back dated, else check it.');
   return out;
 }
 /* beta 1.47: a quantity well above the last notes of the place (63 kg of pork where Minsundu gets 30 to 34) */
@@ -76,16 +76,16 @@ function countScreen() {
       if (alt.ask) tog += field(alt.ask, 'bk_' + it.id, '<input id="bk_' + it.id + '" class="cyp-input num" type="text" inputmode="decimal" autocomplete="off" placeholder="' + (alt.def || 0) + '" data-f="bk_' + it.id + '" value="' + esc(f['bk_' + it.id] == null ? '' : String(f['bk_' + it.id])) + '">', alt.hint);
       tog += '<p class="small muted" id="cv_' + it.id + '">' + countConvLine(it) + '</p>';
     }
-    if (!nc) tog += choice('', [{ l: 'About: not weighed, not counted one by one', on: !!f.ab[it.id], at: 'data-a="about" data-k="' + it.id + '"' }], { many: true, aria: it.name + ': about' });
+    if (!nc) tog += choice('', [{ l: 'About (not weighed, not counted one by one)', on: !!f.ab[it.id], at: 'data-a="about" data-k="' + it.id + '"' }], { many: true, aria: it.name + ': about' });
     return qRow(it.id, it.name, it.unit, f.q[it.id], nc, stepOf(it.unit), tog);
   }).join('');
   /* the days of a week a count can be on: Monday to Sunday, not after today */
   var days = [0, 1, 2, 3, 4, 5, 6].map(function (i) { var d = eatAddDays(mon, i); return [d, dayName(d), d > t]; });
-  return weekLink() + title(start ? 'Start of the week' : 'Stock in the fridge') + '<p>' + (start ? 'What is in the store and in the cold room at the start of the week, before any food is taken out' : 'What is in the store and in the fridge, once a week') + ' · ' + esc(centreName(S.sess.centre)) + '</p>' +
-    (start ? '' : helpFold(banner('', 'Choose one day of the week for this count and always count on that same day, every week, after the last meal. Then the weeks can be compared.'))) +
+  return weekLink() + title(start ? 'Start of the week' : 'Stock in the fridge') + '<p>' + (start ? 'What is in the store and the fridge at the start of the week, before any food is taken out' : 'What is in the store and in the fridge, once a week') + ' · ' + esc(centreName(S.sess.centre)) + '</p>' +
+    (start ? '' : helpFold(banner('', 'Count on the same day every week, after the last meal, so the weeks compare.'))) +
     card(selectField('Day of the count', 'cday', days, f.date, 'countDaySel', dayName(f.date) + (start ? ', morning' : (f.when === 'start' ? ', morning' : ', evening'))) +
       /* beta 1.50 (Mauro, 8/12: "il cibo non arriva immediatamente"): a count made in the morning is before the deliveries and the cooking of that day */
-      (start ? '' : choice('When did you count?', [{ l: 'In the morning, before the deliveries and the cooking', on: f.when === 'start', at: 'data-a="countWhen" data-w="start"' }, { l: 'In the evening, after the last meal', on: f.when === 'end', at: 'data-a="countWhen" data-w="end"' }]))) +
+      (start ? '' : choice('Time of the count', [{ l: 'In the morning, before the deliveries and the cooking', on: f.when === 'start', at: 'data-a="countWhen" data-w="start"' }, { l: 'In the evening, after the last meal', on: f.when === 'end', at: 'data-a="countWhen" data-w="end"' }]))) +
     card(rows) +
     btn(start ? 'Save the start of the week' : 'Save and carry to next week', 'data-a="saveCount"', 'primary block');
 }

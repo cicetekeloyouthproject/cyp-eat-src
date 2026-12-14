@@ -20,6 +20,6 @@ function convRow(it, q, u, size) { if (u !== 'portion') return eatConv(it, q, u)
 function afterTog(it, u, size) {
   var cur = rowUnit(it, u), opts = (size > 0 ? ['portion'] : []).concat(it.unit === it.use ? ['use'] : ['unit', 'use']);
   return (size > 0 && cur === 'portion' ? '<p class="small muted">1 portion = ' + fmt(size) + ' ' + esc(it.use) + (it.id === 'chk' ? ' (a chicken is cut in 10)' : '') + '</p>' : '') +
-    (size > 0 ? '' : '<p class="small muted">To write it in portions: its quantity in the menu of the week, or the size of a portion in Overview, Settings, Food and units.</p>') +
+    (size > 0 ? '' : '<p class="small muted">To write it in portions, set its quantity in the menu of the week, or the size of a portion in Overview, Settings, Food and units.</p>') +
     (opts.length > 1 ? choice('', opts.map(function (x) { return { l: x === 'portion' ? 'In portions' : 'In ' + esc(x === 'unit' ? it.unit : it.use), on: x === cur, at: 'data-a="unit" data-k="' + it.id + '" data-v="' + x + '"' }; }), { name: 'au_' + it.id }) : '');
 }

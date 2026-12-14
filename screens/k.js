@@ -5,7 +5,7 @@ SCREENS.week = function () {
   var out = weekBar() + '<p class="body-strong muted">' + esc(centreName(c)) + '</p>';
   /* the two steps of the week. Deliveries are saved by another person: in a past week with no note there is nothing to say */
   var pl = eatGet(db, 'plan', c, mon, ''), pldays = pl ? Object.keys(pl.data.days || {}).length : 0;
-  out += list(linkRow('clip', '1. Menu of the week', pl ? 'Saved' + (pl.byName ? ' by ' + esc(pl.byName) : '') + ' · ' + plural(pldays, 'day', 'days') : 'The paper of the kitchen with the people and the food of each day: a photo, or written by hand', 'data-a="go" data-to="plan"', pl ? tag('ok', 'Done') : (past ? tag('danger', 'Not done') : tag('', 'To do')), 'steprow step') +
+  out += list(linkRow('clip', '1. Menu of the week', pl ? 'Saved' + (pl.byName ? ' by ' + esc(pl.byName) : '') + ' · ' + plural(pldays, 'day', 'days') : 'The paper of the kitchen with the people and the food of each day, as a photo or by hand', 'data-a="go" data-to="plan"', pl ? tag('ok', 'Done') : (past ? tag('danger', 'Not done') : tag('', 'To do')), 'steprow step') +
     row('truck', '2. Deliveries', 'Saved by the deliveries person from the photos of the notes', '', notes.length ? tag('ok', 'Done') : (past ? '' : tag('', 'To do'))) +
     stepRow('3', 'Stock in the fridge', ew ? 'Counted ' + dayName(ew.date) : 'Once a week, always on the same day: what is in the store and in the fridge', 'endweek', ew ? 'ok' : (past ? 'no' : 'todo')));
   /* beta 1.46: on a phone the notes of the week and the balance are closed under their title; the three steps stay first */

@@ -33,15 +33,15 @@ def body(p):
     return p.evaluate("(() => { const st = document.createElement('style'); st.textContent = '*{text-transform:none!important}'; document.head.appendChild(st); const t = document.body.innerText; st.remove(); return t; })()")
 def count(p):
     # after the centre and the day the first screen is Daily: from there, the count of the people
-    dayOpen(p); t = body(p); assert 'What do we eat today?' in t and 'Quantities for today' in t and 'Tap: +1' not in t, t[:400]
+    dayOpen(p); t = body(p); assert 'Menu of today' in t and 'Quantities for today' in t and 'Tap: +1' not in t, t[:400]
     p.locator('.step[data-to="people"]').click(); p.wait_for_timeout(150)
 def today(p, centre=None):
     # the app opened again or left for 30 minutes: first the centre
     if centre:
-        dayOpen(p); t = body(p); assert 'Which centre are you counting for?' in t and 'Which day' not in t, t[:300]
+        dayOpen(p); t = body(p); assert 'Choose the centre' in t and p.locator('h1:text-is("Choose the day")').count() == 0, t[:300]
         p.locator('[data-a="pickCentre"][data-id="%s"]' % centre).click(); p.wait_for_timeout(150)
     # before counting: the calendar, and the day confirmed
-    dayOpen(p); t = body(p); assert 'Which day are you counting?' in t and 'November 2026' in t and 'Thu 19 Nov · today' in t and 'Tap: +1' not in t, t[:400]
+    dayOpen(p); t = body(p); assert p.locator('h1:text-is("Choose the day")').count() == 1 and 'November 2026' in t and 'Thu 19 Nov · today' in t and 'Tap: +1' not in t, t[:400]
     p.locator('[data-a="dayConfirm"]').click(); p.wait_for_timeout(150)
 def signout(p): p.locator('[data-a="switchAsk"]').click(); p.wait_for_timeout(200)   # beta 1.7: top right, back to the three accesses
 def pick(p, sel, value): p.select_option(sel, value); p.wait_for_timeout(120)
@@ -58,7 +58,7 @@ with sync_playwright() as pw:
     ctx.add_init_script("(() => { const D = Date, off = " + str(OFF) + "; class FD extends D { constructor(...a) { if (a.length === 0) super(D.now() + off); else super(...a); } static now() { return D.now() + off; } } window.Date = FD; })()")
     p = ctx.new_page(); p.on('pageerror', lambda e: errors.append(str(e))); p.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     p.goto(B + '/?db=' + code); p.wait_for_timeout(800)
-    p.wait_for_timeout(700); assert 'First use: the two PINs' in body(p), body(p)[:300]
+    p.wait_for_timeout(700); assert 'The two PINs' in body(p), body(p)[:300]
     p.fill('#p1', '1234'); p.fill('#p2', '1234'); p.fill('#p3', '9876'); p.fill('#p4', '9875'); tapt(p, 'Save the PINs')
     assert 'not the same' in body(p)
     p.fill('#p4', '9876'); tapt(p, 'Save the PINs'); p.wait_for_timeout(600)
@@ -120,7 +120,7 @@ with sync_playwright() as pw:
     tapt(p, 'Open the delivery notes'); p.wait_for_timeout(100)
     dayOpen(p); t = body(p); assert 'Delivery notes' in t and 'No delivery notes saved for this week' in t, t[:400]
     tapt(p, 'Add a delivery note'); assert 'Holy Family' in body(p)
-    tapt(p, 'Save the note'); assert 'Write the note number' in body(p)
+    tapt(p, 'Save the note'); assert 'Write the red number of the note' in body(p)
     p.fill('#nno', '28587'); p.fill('#q_chk', '48'); p.fill('#q_mm', '10'); p.fill('#nrm', '02 chickens for Chinika House'); p.fill('#nrc', 'Renard')
     # beta 1.22 (Mauro, 1/12): no question how long the delivery lasts
     assert 'How long should it last?' not in body(p) and p.locator('#ndays').count() == 0
@@ -139,7 +139,7 @@ with sync_playwright() as pw:
     # ---- deliveries: a photo of the note, read and checked
     p.locator('[data-a="mode"][data-m="delivery"]').click(); pin(p, '5555'); p.wait_for_timeout(300)
     # beta 1.15 (Mauro, 30/11): the Deliveries access opens on one button; the page it had is "Notes"
-    dayOpen(p); t = body(p); assert p.locator('label.snap-btn[aria-label="Take a picture of the note"]').count() == 1 and 'Write the note by hand' in t and 'gallery' not in t and p.inner_text('.cyp-appbar__where') == 'Deliveries', t[:400]
+    dayOpen(p); t = body(p); assert p.locator('label.snap-btn[aria-label="Take a photo of the note"]').count() == 1 and 'Write the note by hand' in t and 'gallery' not in t and p.inner_text('.cyp-appbar__where') == 'Deliveries', t[:400]
     # beta 1.18 (Mauro, 30/11): the two choices on the screen, picture | by hand, and no tabs
     assert p.locator('main button').count() == 3 and p.locator('main [data-a="go"][data-to="deliver"]').count() == 1 and p.locator('main [data-a="installOpen"], main [data-a="install"]').count() == 1 and p.locator('main [data-a="dvHand"]').count() == 1 and p.locator('main label.snap-btn[for="cam"]').count() == 1 and p.locator('nav').count() == 0
     hb = p.locator('main [data-a="dvHand"]').bounding_box(); assert hb['height'] >= 0.17 * 740, hb
@@ -151,7 +151,7 @@ with sync_playwright() as pw:
     p.evaluate("document.querySelector('main [data-a=dvHand]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))"); assert p.evaluate("window.__vib") >= 1, p.evaluate("[typeof pressSignal, !!document.querySelector('main [data-a=dvHand]'), String(navigator.vibrate).slice(0, 60), window.__vib]")
     with p.expect_file_chooser() as fc: p.locator('main label.snap-btn').click()
     p.wait_for_timeout(100); assert 'Opening…' in p.inner_text('main label.snap-btn') and 'is-busy' in p.get_attribute('main label.snap-btn', 'class')
-    p.evaluate("camReset()"); p.wait_for_timeout(100); assert 'Picture' in p.inner_text('main label.snap-btn') and 'is-busy' not in p.get_attribute('main label.snap-btn', 'class')
+    p.evaluate("camReset()"); p.wait_for_timeout(100); assert 'Photo' in p.inner_text('main label.snap-btn') and 'is-busy' not in p.get_attribute('main label.snap-btn', 'class')
     # beta 1.26: a PIN this phone already checked opens at once, even when the Google script is slow; it is checked again behind
     urllib.request.urlopen(B + '/__slow?ms=4000').read(); signout(p); t0 = time.time()
     p.locator('[data-a="mode"][data-m="delivery"]').click()
@@ -174,7 +174,7 @@ with sync_playwright() as pw:
     # beta 1.27 (Mauro, 1/12): "Notes saved today" at the bottom, well below the two choices; Back comes back to them
     nb = p.locator('main [data-a="go"][data-to="deliver"]').bounding_box(); assert nb['y'] - (hb['y'] + hb['height']) >= 40, (nb, hb)
     tapt(p, 'Notes saved today'); p.wait_for_timeout(200)
-    dayOpen(p); t = body(p); assert 'Take a picture of the delivery note' in t and p.inner_text('.cyp-appbar__where') == 'Deliveries', t[:400]
+    dayOpen(p); t = body(p); assert 'Take a photo of the delivery note' in t and p.inner_text('.cyp-appbar__where') == 'Deliveries', t[:400]
     assert p.evaluate("backTarget()") == 'snap'
     # the bar holds only the wordmark, the place and the state: Sign out and Comment are under More
     assert p.locator('.hdr button').count() == 3 and p.locator('.hdr button.eat-home').count() == 1 and p.locator('.hdr button.cyp-appbar__action').count() == 2   # beta 1.7: Comment and Change access, no More
@@ -185,7 +185,7 @@ with sync_playwright() as pw:
     h = p.query_selector('#cam'); p.evaluate('bgRender()'); h.set_input_files(JPG); p.wait_for_timeout(700)
     dayOpen(p); t = body(p); assert 'New delivery note' in t and 'Reading the photo' in t and 'You can write the note meanwhile' in t and p.locator('main img.photo.rdimg').count() == 1, t[:600]
     p.fill('#nrc', 'Joseph M'); p.locator('main h1').click(); p.wait_for_timeout(3000)
-    dayOpen(p); t = body(p); assert 'Filled in from the photo: check every number with the paper.' in t and p.input_value('#nno') == '28301' and p.input_value('#q_mm') == '12' and p.input_value('#nrc') == 'Joseph M', t[:700]
+    dayOpen(p); t = body(p); assert 'Filled in from the photo. Check every number with the paper.' in t and p.input_value('#nno') == '28301' and p.input_value('#q_mm') == '12' and p.input_value('#nrc') == 'Joseph M', t[:700]
     assert p.evaluate("document.querySelector('#ncen').selectedOptions[0].textContent") == 'Holy Family'
     shot(p, '21_deliver_check')
     tapt(p, 'Save the note'); p.wait_for_timeout(1200)
@@ -208,7 +208,7 @@ with sync_playwright() as pw:
     # the reading fails: the form stays, the photo is kept with the note
     urllib.request.urlopen(B + '/__reader?mode=unclear').read()
     p.set_input_files('#cam', JPG); p.wait_for_timeout(1500)
-    dayOpen(p); t = body(p); assert 'The photo could not be read (the photo is not clear). Write the note here: the photo is kept with it.' in t and p.input_value('#nno') == '', t[:600]
+    dayOpen(p); t = body(p); assert 'The photo could not be read (the photo is not clear). Write the note here. The photo stays with it.' in t and p.input_value('#nno') == '', t[:600]
     shot(p, '22_deliver_unclear')
     p.fill('#nno', '28305'); p.fill('#q_egg', '6'); pick(p, '#ncen', 'MIN'); tapt(p, 'Save the note'); p.wait_for_timeout(1200)
     # the note saved before the reading comes back: the photo is added to it
@@ -218,7 +218,7 @@ with sync_playwright() as pw:
     urllib.request.urlopen(B + '/__reader?mode=ok').read()
     # the note written by hand, when there is no picture
     tapt(p, 'Write the note by hand'); p.wait_for_timeout(100)
-    dayOpen(p); t = body(p); assert 'New delivery note' in t and 'Who is the note for?' in t and 'How long should it last?' not in t and 'Reading the photo' not in t, t[:500]
+    dayOpen(p); t = body(p); assert 'New delivery note' in t and 'The note is for' in t and 'How long should it last?' not in t and 'Reading the photo' not in t, t[:500]
     # beta 1.28: on the Deliveries access a note that cannot be saved gives "not done", a saved note gives "done" (two short vibrations)
     p.evaluate("window.__vibs = []; navigator.vibrate = (x) => { window.__vibs.push(JSON.stringify(x)); return true; }")
     p.fill('#nno', '28304'); p.fill('#q_mm', '5'); tapt(p, 'Save the note'); assert 'Choose who the note is for.' in body(p) and '400' in p.evaluate("window.__vibs"), p.evaluate("window.__vibs")
@@ -247,7 +247,7 @@ with sync_playwright() as pw:
     p.locator('[data-a="mode"][data-m="entry"]').click(); pin(p, '1234')
     assert 'Who are you?' in body(p), body(p)[:300]
     assert 'Last time' not in body(p); tapt(p, 'Anna Test')
-    dayOpen(p); t = body(p); assert 'Which centre are you counting for?' in t and 'Holy Family' not in t and 'Last time' not in t, t[:500]  # a place is not a canteen
+    dayOpen(p); t = body(p); assert 'Choose the centre' in t and 'Holy Family' not in t and 'Last time' not in t, t[:500]  # a place is not a canteen
     tapt(p, 'Minsundu', exact=False)
     assert p.locator('nav').count() == 1 and p.locator('.cal .tod [data-d="2026-11-19"]:checked').count() == 1 and p.locator('.cal [data-d="2026-11-20"]').is_disabled()
     assert p.inner_text('.cyp-appbar__where') == 'Minsundu, lunch' and p.locator('.hdr button').count() == 3 and p.locator('.hdr button.cyp-appbar__action').count() == 2 and p.locator('nav a').all_inner_texts() == ['Portions', 'Daily', 'Weekly']
@@ -255,7 +255,7 @@ with sync_playwright() as pw:
     assert p.evaluate("(() => { const i = document.querySelector('.cyp-appbar__plate img'); return [i.closest('button').getAttribute('aria-label'), Math.round(i.getBoundingClientRect().height), i.naturalWidth > 0]; })()") == ['CYP EAT: back to the first page', 28, True] and p.inner_text('.cyp-appbar__sync') in ('Saved', 'Sending')
     assert p.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and p.evaluate("getComputedStyle(document.querySelector('.cyp-appbar')).backgroundColor") == 'rgb(10, 42, 92)'
     assert 'Change the centre' in body(p) and 'Yes, count Thu 19 Nov · Minsundu' in body(p)
-    tapt(p, 'Change the centre'); assert 'Which centre are you counting for?' in body(p); p.locator('[data-a="pickCentre"][data-id="MIN"]').click(); p.wait_for_timeout(150)
+    tapt(p, 'Change the centre'); assert 'Choose the centre' in body(p); p.locator('[data-a="pickCentre"][data-id="MIN"]').click(); p.wait_for_timeout(150)
     shot(p, '04a_daypick'); today(p)
     # beta 1.55 (Mauro, 9/12): no weekly stock count this week yet: a reminder at the top of the Daily, it opens the count of this week
     assert 'Weekly stock count: not done this week' in body(p); p.locator('[data-a="stockNow"]').click(); p.wait_for_timeout(300); assert p.evaluate("[S.scr, S.week]") == ['endweek', '2026-11-16'], p.evaluate("[S.scr, S.week]")
@@ -264,7 +264,7 @@ with sync_playwright() as pw:
     p.locator('nav [data-to="week"]').click(); p.wait_for_timeout(200)
     dayOpen(p); t = body(p); assert '1. Menu of the week' in t and 'To do' in t, t[:600]
     p.locator('a.steprow[data-to="plan"]').click(); p.wait_for_timeout(200)
-    dayOpen(p); t = body(p); assert 'Menu of the week' in t and 'Take a picture of the menu of the week' in t and p.locator('#plc').count() == 0 and p.locator('[data-plday]').count() == 7 and p.inner_text('main .bk') == 'Weekly', t[:600]
+    dayOpen(p); t = body(p); assert 'Menu of the week' in t and 'Take a photo of the menu of the week' in t and p.locator('#plc').count() == 0 and p.locator('[data-plday]').count() == 7 and p.inner_text('main .bk') == 'Weekly', t[:600]
     p.set_input_files('#cam', JPG); p.wait_for_timeout(1500)
     dayOpen(p); t = body(p); assert 'Read from the photo' in t and p.locator('[data-plday]').count() == 7, t[:800]
     assert [p.input_value(x) for x in ['#pl0pLunch', '#pl0pDinner', '#pl0qegg', '#pl1on0', '#pl1ov0', '#pl3pDinner', '#pl0f']] == ['120', '40', '7', 'Ukubalula', '1', '60', 'Eggs']
@@ -299,7 +299,7 @@ with sync_playwright() as pw:
     assert rows[2].replace('\n', ' ').startswith('3. Count the portions One tap for each portion') and [x[:2] for x in rows] == ['1.', '2.', '3.', '4.'] and p.locator('a.steprow.step .cyp-go').count() == 4 and p.locator('.steprow button').count() == 0, rows
     assert "I didn't count the food" not in body(p) and p.locator('main .cyp-btn--danger, main .cyp-btn--no').count() == 1 and 'I was not present at the centre today' in body(p)   # beta 1.7 (Daniela, 26/11)
     shot(p, '04b_daily_first'); count(p)
-    dayOpen(p); t = body(p); assert 'Which day' not in t and 'Not counted' in t and 'Choose the day' in t and p.locator('.tap.s-none').count() == 1, t[:400]
+    dayOpen(p); t = body(p); assert p.locator('h1:text-is("Choose the day")').count() == 0 and 'Not counted' in t and 'Choose the day' in t and p.locator('.tap.s-none').count() == 1, t[:400]
     dayOpen(p); t = body(p); assert 'Tap: +1' in t and '+10' in t and 'Other' in t and 'Daily' in t and 'Weekly' in t, t[:600]; shot(p, '04_people')
     assert p.locator('[data-a="meal"]').count() == 0 and 'Lunch · Minsundu' in body(p) and 'Breakfast' not in body(p)  # one meal to count: nothing to choose
     # beta 1.41: on a phone the other meals are closed under "All meals"
@@ -349,7 +349,7 @@ with sync_playwright() as pw:
     assert p.evaluate("eatDayUse(view(), 'MIN', S.date).dinner") == 60 and p.locator('#q_fx_Dinner').count() == 0 and 'Saved: dinner 60 portions' in fx.inner_text() and p.locator('[data-a="fxYes"]').is_checked()
     # the day is chosen in a calendar, not after today
     p.locator('[data-a="dayAsk"]').click(); p.wait_for_timeout(150)
-    assert 'Which day are you counting?' in body(p) and p.locator('.cal label:has([data-d="2026-11-19"]) .sd.done').count() == 1  # lunch is finished: dinner is not counted
+    assert p.locator('h1:text-is("Choose the day")').count() == 1 and p.locator('.cal label:has([data-d="2026-11-19"]) .sd.done').count() == 1  # lunch is finished: dinner is not counted
     p.locator('.cyp-pager [data-a="calMonth"][data-d="-1"]').click(); p.wait_for_timeout(120); assert 'October 2026' in body(p) and p.locator('.cal [data-d="2026-10-31"]').count() == 1; p.locator('.cyp-pager [data-a="calMonth"][data-d="1"]').click(); p.wait_for_timeout(120); assert 'November 2026' in body(p) and p.locator('.cyp-pager [data-d="1"]').is_disabled()
     p.locator('.cal [data-d="2026-11-17"]').click(); p.wait_for_timeout(100)
     dayOpen(p); t = body(p); assert 'Tue 17 Nov · not today' in t and 'Yes, count Tue 17 Nov' in t and 'Back to today' in t, t[:500]
@@ -375,7 +375,7 @@ with sync_playwright() as pw:
     p.locator('.step[data-to="menu"]').click(); p.wait_for_timeout(150)
     assert p.locator('main > *').last.inner_text() == "I didn't write the menu" and p.locator('main > .cyp-btn--no[data-a="stepSkip"][data-s="menu"]').count() == 1
     tapt(p, "I didn't write the menu"); p.wait_for_timeout(300)
-    dayOpen(p); t = body(p); assert 'Menu not written on Tue 17 Nov. It can still be added later.' in t and 'Menu not written. It can still be added.' in t and 'Quantities for today' in t, t[:600]
+    dayOpen(p); t = body(p); assert 'Menu not written on Tue 17 Nov. It can still be added later.' in t and 'Menu not written. You can still add it.' in t and 'Quantities for today' in t, t[:600]
     p.locator('.step[data-to="before"]').click(); p.wait_for_timeout(150); assert p.locator('main > *').last.inner_text() == "I didn't count the quantities"
     tapt(p, "I didn't count the quantities"); p.wait_for_timeout(900)
     # a step of a past day left empty is Not done too: the leftovers of Tuesday
@@ -391,7 +391,7 @@ with sync_playwright() as pw:
     assert 'Quantities not counted (Anna Test). Write it here to add it.' in body(p) and p.locator('[data-a="stepSkip"]').count() == 0
     # beta 1.11 (Mauro, 26/11): back goes to the page before: from the quantities to the menu of the day, then to Daily
     assert p.inner_text('main .bk') == 'What we eat', p.inner_text('main .bk')
-    p.locator('main .bk').click(); p.wait_for_timeout(150); assert 'What do we eat today?' in body(p)
+    p.locator('main .bk').click(); p.wait_for_timeout(150); assert 'Menu of today' in body(p)
     p.locator('main .bk').click(); p.wait_for_timeout(150)
     assert p.locator('.steprow .cyp-tag').all_inner_texts()[:3] == ['Done', 'Not done', 'Not done'] and p.locator('.steprow .cyp-tag--ok').count() == 1, p.locator('.steprow').all_inner_texts()
     db = json.loads(urllib.request.urlopen(B + '/__dump').read()); sk = [e for e in db['entries'] if e['type'] == 'dskip' and e['date'] == '2026-11-17' and not e.get('del')][0]; assert sk['data'] == {'on': False, 'before': True}, sk
@@ -404,7 +404,7 @@ with sync_playwright() as pw:
     today(p, 'MIN'); assert p.inner_text('#cnt') == '124'
     # ---- daily: the food of the whole day
     p.locator('nav [data-to="today"]').click(); p.wait_for_timeout(100)
-    dayOpen(p); t = body(p); assert 'Quantities for today' in t and 'Leftovers' in t and 'Portions' in t and '184' in t and 'cold room' in t, t[:800]; shot(p, '06_day')  # 124 at lunch + 60 at dinner, fixed
+    dayOpen(p); t = body(p); assert 'Quantities for today' in t and 'Leftovers' in t and 'Portions' in t and '184' in t and 'fridge' in t, t[:800]; shot(p, '06_day')  # 124 at lunch + 60 at dinner, fixed
     p.locator('[data-to="menu"]').click(); p.wait_for_timeout(100)
     dayOpen(p); t = body(p); assert 'Breakfast' not in t and 'Lunch and dinner' in t and 'Porridge' not in t and 'Thu plan: fish' in t, t[:600]
     assert p.locator('#veg_Lunch').count() == 0 and p.locator('[data-a="rel"][data-m="Dinner"]').count() == 0 and p.locator('[data-a="rel"][data-m="Lunch"]').count() > 0  # dinner is the same as lunch; no vegetables (26/11)
@@ -426,7 +426,7 @@ with sync_playwright() as pw:
     tapt(p, 'Save'); assert 'Write why the portions cooked are more than the menu of the week.' in body(p)
     p.fill('#pcw', 'Five teachers ate'); assert p.input_value('#q_pc') == '175'
     # beta 1.11 (Letizia, 26/11): no division of the portions here; the protein is chosen while counting
-    assert 'Not everyone ate the same food?' not in body(p)
+    assert 'Different foods for some people' not in body(p)
     shot(p, '06b_before'); tapt(p, 'Save'); p.wait_for_timeout(500)
     db = json.loads(urllib.request.urlopen(B + '/__dump').read()); bf = [e for e in db['entries'] if e['type'] == 'dbefore' and e['centre'] == 'MIN' and e['date'] == '2026-11-19' and not e.get('del')][0]['data']
     assert bf['pc'] == 175 and bf['pcw'] == 'Five teachers ate' and 'pc' not in bf['q'], bf
@@ -450,7 +450,7 @@ with sync_playwright() as pw:
     b = bal(p); assert 'A PORTION' in b and '147 g' in b and 'Kitchen staff' not in b and '9 pieces' in b and '1.47 kg' in b, b   # 30 kg for 204 portions
     # beta 1.32 (Mauro, 2/12): a comment of the day with the leftovers, read with the numbers of the day
     assert p.evaluate("(() => { const a = document.getElementById('q_pr').getBoundingClientRect().top, b = document.getElementById('dn').getBoundingClientRect().top, c = document.getElementById('din').getBoundingClientRect().top; return a < c && c < b; })()")   # beta 1.39: under the portions remained
-    assert p.locator('textarea#dn').count() == 1 and p.input_value('#dn') == '' and p.inner_text('label[for="dn"]') == 'Anything unusual today? Why?'   # beta 1.35 (Daniela, 2/12)
+    assert p.locator('textarea#dn').count() == 1 and p.input_value('#dn') == '' and p.inner_text('label[for="dn"]') == 'Something unusual today, and why'   # beta 1.35 (Daniela, 2/12)
     p.fill('#dn', 'Not enough food for 144 people,\nnothing remained')
     shot(p, '07_after'); tapt(p, 'Save'); p.wait_for_timeout(500)
     dn = [e for e in json.loads(urllib.request.urlopen(B + '/__dump').read())['entries'] if e['type'] == 'dnote' and not e.get('del')]
@@ -476,7 +476,7 @@ with sync_playwright() as pw:
     assert af.get('gv') == 4 and af['pr'] == 10 and af['when'] == 'end', af
     dayOpen(p)
     dayOpen(p); t = body(p); assert 'Given away (children, guard…)' in t and '4 portions' in t, t[:1500]
-    p.locator('[data-to="after"]').click(); p.wait_for_timeout(150); assert p.input_value('#q_gv') == '4' and 'Given some away?' in body(p)   # open: something was given
+    p.locator('[data-to="after"]').click(); p.wait_for_timeout(150); assert p.input_value('#q_gv') == '4' and 'Portions given away' in body(p)   # open: something was given
     p.fill('#q_gv', ''); tapt(p, 'Save'); p.wait_for_timeout(600)
     af = [e for e in json.loads(urllib.request.urlopen(B + '/__dump').read())['entries'] if e['type'] == 'dafter' and e['centre'] == 'MIN' and not e.get('del')][0]['data']
     assert 'gv' not in af, af
@@ -485,7 +485,7 @@ with sync_playwright() as pw:
     af = [e for e in db['entries'] if e['type'] == 'dafter' and e['centre'] == 'MIN' and e['date'] == '2026-11-19' and not e.get('del')][0]['data']
     assert af == {'pr': 10, 'q': {}, 'nc': {}, 'u': {}, 'when': 'end'}, af
     # beta 1.12 (Letizia, 26/11: "the option to encode each meal quantity in portions: ex: 10 nshima, 6 fish, 30 pork"): the portions remained of each food
-    p.locator('[data-to="after"]').click(); p.wait_for_timeout(150); assert p.locator('#q_pf_fsh').count() == 0 and 'The foods did not remain the same' in body(p)
+    p.locator('[data-to="after"]').click(); p.wait_for_timeout(150); assert p.locator('#q_pf_fsh').count() == 0 and 'The foods left were not the same' in body(p)
     left0 = bal(p)
     p.locator('[data-a="byFood"]').click(); p.wait_for_timeout(150); dayOpen(p); t = body(p); assert 'Nshima (portions)' in t and 'Fish (portions)' in t and p.locator('#q_pf_mm').count() == 1 and p.locator('#q_pf_pcs').count() == 0, t[:1500]
     assert bal(p) == left0   # nothing written for a food: it follows the portions remained
@@ -544,8 +544,8 @@ with sync_playwright() as pw:
     assert p.input_value('#ct') == 'Half typed' and p.evaluate('document.activeElement.id') == 'ct'
     assert p.locator('.cyp-sheet__head button').inner_text() == 'Close'; tapt(p, 'Close'); assert p.evaluate('window.scrollY') == y0, p.evaluate('window.scrollY')
     # beta 1.41: the explanation of the page is closed under "How to fill this page"
-    assert 'Stock in the fridge' in body(p) and 'always count on that same day' not in body(p) and p.input_value('#q_chk') == '24'
-    p.locator('.ovfold__b[data-k="help"]').click(); p.wait_for_timeout(150); assert 'always count on that same day' in body(p) and p.locator('.ovfold__b[data-k="help"]').get_attribute('aria-expanded') == 'true'
+    assert 'Stock in the fridge' in body(p) and 'Count on the same day every week' not in body(p) and p.input_value('#q_chk') == '24'
+    p.locator('.ovfold__b[data-k="help"]').click(); p.wait_for_timeout(150); assert 'Count on the same day every week' in body(p) and p.locator('.ovfold__b[data-k="help"]').get_attribute('aria-expanded') == 'true'
     tapt(p, 'Save and carry to next week'); assert 'Write a number or tap Not counted' in body(p)
     for it in ['mm', 'egg', 'fsh', 'bea', 'sau', 'brd']: p.locator('[data-a="nc"][data-k="%s"]' % it).click()
     # beta 1.8 and 1.10 (Mauro, 26/11): no scale, and they count as they see it: whole chickens and cut pieces (8 in a small chicken), pork in bags, the mark "about"
@@ -580,7 +580,7 @@ with sync_playwright() as pw:
     assert 'to send' not in body(p), body(p)[:300]
     # the app left open overnight: the next day starts on the new date
     p.evaluate("S.today = S.date = eatAddDays(todayStr(), -1); newDay()"); p.wait_for_timeout(100)
-    today(p); assert p.evaluate('S.date === todayStr()') and 'Which day' not in body(p)
+    today(p); assert p.evaluate('S.date === todayStr()') and p.locator('h1:text-is("Choose the day")').count() == 0
     # beta 1.55 (Mauro, 9/12): no weekly stock count this week: a reminder at the top of the Daily, it opens the count of this week
     hasC = p.evaluate("!!eatWeekCount(view(), S.sess.centre, eatMonday(todayStr()), 'endweek')"); assert ('Weekly stock count: not done this week' in body(p)) == (not hasC), hasC
     # comment
@@ -673,7 +673,7 @@ with sync_playwright() as pw:
     # beta 1.47: a note for two places, read without the part of each: the part of the second is estimated; no number read: the next of the booklet
     two = p.evaluate("(() => { S.noteNo = ''; go('note'); var rd = S.rd = { img: '', data: '', state: 'read', reads: [{ clear: true, no: '', date: '', centre: 'MIN', placeText: 'Misundu and Luigi canteen', q: { egg: 22 } }], t0: Date.now(), id: 'rdt2', i: 0, saved: [], photo: '', inbox: '' }; S.f.rdId = 'rdt2'; rdApply(rd); var r = { c: S.f.centre, parts: S.f.parts, no: S.f.no, guess: S.f.noGuess, txt: document.querySelector('main').innerText }; S.rd = null; go('overview'); return r; })()")
     assert two['c'] == 'MIN' and len(two['parts']) == 1 and two['parts'][0]['to'] == 'LUI' and 0 < two['parts'][0]['q']['egg'] < 22 and two['parts'][0]['est'], two
-    assert two['guess'] and two['no'] and 'The red number could not be read' in two['txt'] and 'A part for another place: ' in two['txt'], two
+    assert two['guess'] and two['no'] and 'Red number not read' in two['txt'] and 'A part for another place: ' in two['txt'], two
     # beta 1.48: the next note cut at the edge of the photo (no place, no quantities) is left out when the other note has quantities
     rk = p.evaluate("rdKeep([{ no: '29724', centre: '', q: {} }, { no: '29723', centre: 'MIN', q: { prk: 30 } }])")
     assert [r['no'] for r in rk['reads']] == ['29723'] and rk['cut'] == ['29724'], rk
@@ -730,7 +730,7 @@ with sync_playwright() as pw:
     p.select_option('#pto', label='Chinika House'); p.wait_for_timeout(100); p.select_option('#pit', 'mm'); p.wait_for_timeout(100)
     assert p.input_value('#pqt') != '' and 'Estimated from the last notes' in body(p), body(p)[:1500]
     p.fill('#pqt', '20'); tapt(p, 'Add the part')
-    assert 'the part cannot be more' in body(p)
+    assert 'The part cannot be more' in body(p)
     p.select_option('#pto', label='Chinika House'); p.select_option('#pit', 'mm'); p.fill('#pqt', '2'); tapt(p, 'Add the part')
     assert '2 bags of mealie meal for Chinika House' in body(p)
     tapt(p, 'Save the note'); p.wait_for_timeout(1200)
@@ -791,7 +791,7 @@ with sync_playwright() as pw:
     # after the PIN: always who are you, then which centre; the choice of last time is only marked
     dayOpen(p); t = body(p); assert 'Who are you?' in t and 'Anna Test Volunteer · Last time' in t.replace('\n', ' ') and p.locator('.who').count() == 0, t[:400]
     p.reload(); p.wait_for_timeout(900); assert 'Who are you?' in body(p)
-    tapt(p, 'Anna Test', exact=False); dayOpen(p); t = body(p); assert 'Which centre are you counting for?' in t and 'Minsundu Last time' in t.replace('\n', ' ') and 'Luigi Last time' not in t.replace('\n', ' '), t[:400]
+    tapt(p, 'Anna Test', exact=False); dayOpen(p); t = body(p); assert 'Choose the centre' in t and 'Minsundu Last time' in t.replace('\n', ' ') and 'Luigi Last time' not in t.replace('\n', ' '), t[:400]
     shot(p, '13_centre_after_pin')
     tapt(p, 'Luigi', exact=False); p.wait_for_timeout(200); today(p)
     # three steps where the leftovers are not counted; the Save of the quantities opens the count of the people
@@ -826,7 +826,7 @@ with sync_playwright() as pw:
     def live_keys(): return sorted(e['key'] for e in json.loads(urllib.request.urlopen(B + '/__dump').read())['entries'] if not e.get('del'))
     k0 = live_keys(); lui = [k for k in k0 if '|LUI|2026-11-19|' in k]; assert 'people|LUI|2026-11-19|Lunch' in lui and 'dbefore|LUI|2026-11-19|' in lui, lui
     settings(p, 'remove')
-    dayOpen(p); t = body(p); assert 'Remove the counts of a day' in t and 'The delivery notes are not touched' in t and p.input_value('#rd') == '2026-11-19' and p.get_attribute('#rd', 'max') == '2026-11-19', t[:500]
+    dayOpen(p); t = body(p); assert 'Remove the counts of a day' in t and 'The delivery notes stay' in t and p.input_value('#rd') == '2026-11-19' and p.get_attribute('#rd', 'max') == '2026-11-19', t[:500]
     pick(p, '#rc', 'LUI')
     dayOpen(p); t = body(p).replace('\n', ' '); assert 'Saved on Thu 19 Nov, Luigi' in t and 'Lunch: 13 portions · Saved by Anna Test' in t and 'Quantities' in t and 'What to remove' in t, t[:900]
     # a day with nothing saved: no button
@@ -874,19 +874,19 @@ with sync_playwright() as pw:
     db = json.loads(urllib.request.urlopen(B + '/__dump').read()); assert not [e for e in db['entries'] if not e.get('del') and e['type'] != 'note' and e['centre'] == 'NKW' and e['date'] == '2026-11-19'], 'undone'
     assert 'was taken out' in body(p) and 'Undo the data of today' not in body(p)
     tapt(p, 'I was not present at the centre today'); tapt(p, 'Yes, nobody was there'); p.wait_for_timeout(800)
-    dayOpen(p); t = body(p); assert 'Nobody of the team was at Nkwazi Centre on Thu 19 Nov' in t and 'does not count as zero' in t and 'What do we eat today?' not in t, t[:600]
+    dayOpen(p); t = body(p); assert 'Nobody of the team was at Nkwazi Centre on Thu 19 Nov' in t and 'does not count as zero' in t and 'Menu of today' not in t, t[:600]
     db = json.loads(urllib.request.urlopen(B + '/__dump').read()); sk = [e for e in db['entries'] if not e.get('del') and e['type'] == 'dskip' and e['centre'] == 'NKW']; assert sk and sk[0]['data'] == {'on': True, 'absent': True}, sk
-    shot(p, '31_absent'); tapt(p, 'Undo'); p.wait_for_timeout(600); assert 'What do we eat today?' in body(p)
+    shot(p, '31_absent'); tapt(p, 'Undo'); p.wait_for_timeout(600); assert 'Menu of today' in body(p)
     # beta 1.8 (Daniela, 26/11): a way back on every screen: Weekly -> Daily -> the choice of the day -> the centre
     # beta 1.9: the pages of the bar go back to the choice of the day
-    p.locator('nav [data-to="week"]').click(); p.wait_for_timeout(150); p.locator('[data-a="histBack"]').click(); p.wait_for_timeout(150); assert 'Which day are you counting?' in body(p)
-    p.locator('[data-a="histBack"]').click(); p.wait_for_timeout(150); assert 'Which centre are you counting for?' in body(p)
+    p.locator('nav [data-to="week"]').click(); p.wait_for_timeout(150); p.locator('[data-a="histBack"]').click(); p.wait_for_timeout(150); assert p.locator('h1:text-is("Choose the day")').count() == 1
+    p.locator('[data-a="histBack"]').click(); p.wait_for_timeout(150); assert 'Choose the centre' in body(p)
     # beta 1.13 (Mauro, 27/11): "Other" next to the proteins (beans today, vegetables for who does not want them); beans also in buckets
     today(p, 'NKW'); p.locator('.step[data-to="menu"]').click(); p.wait_for_timeout(150)
     for x in ['chk', 'egg', 'fsh', 'prk', 'sau']:
         if p.locator('[data-a="rel"][data-m="Lunch"][data-id="%s"]:checked' % x).count(): p.locator('[data-a="rel"][data-m="Lunch"][data-id="%s"]' % x).click()
     p.locator('[data-a="rel"][data-m="Lunch"][data-id="bea"]').click(); p.locator('[data-a="relo"][data-m="Lunch"]').click(); p.wait_for_timeout(150)
-    assert p.locator('#oth_Lunch').count() == 1 and 'Other: what is it?' in body(p)
+    assert p.locator('#oth_Lunch').count() == 1 and 'Other food' in body(p)
     tapt(p, 'Next: quantities for today'); assert 'Lunch: write what Other is, or untick it.' in body(p)
     p.fill('#oth_Lunch', 'Vegetables'); shot(p, '32_menu_other'); tapt(p, 'Next: quantities for today'); p.wait_for_timeout(600)
     db = json.loads(urllib.request.urlopen(B + '/__dump').read()); mn = [e for e in db['entries'] if not e.get('del') and e['type'] == 'dmenu' and e['centre'] == 'NKW' and e['date'] == '2026-11-19'][0]['data']
@@ -899,7 +899,7 @@ with sync_playwright() as pw:
     db = json.loads(urllib.request.urlopen(B + '/__dump').read()); bf = [e for e in db['entries'] if not e.get('del') and e['type'] == 'dbefore' and e['centre'] == 'NKW' and e['date'] == '2026-11-19'][0]['data']
     assert bf['q']['bea'] == 2 and bf['u']['bea'] == 'alt' and bf['ak'] == {'bea': 7.5}, bf
     # the portions: beans or vegetables, switched while counting
-    if 'Which centre' in body(p) or 'Tap: +1' not in body(p): p.locator('nav [data-to="people"]').click(); p.wait_for_timeout(200)
+    if 'Choose the centre' in body(p) or 'Tap: +1' not in body(p): p.locator('nav [data-to="people"]').click(); p.wait_for_timeout(200)
     dayOpen(p); t = body(p); assert 'Protein of the portions you count now' in t and 'Vegetables' in t and 'Beans' in t, t[:900]
     p.locator('.tap').click(); p.locator('.tap').click(); p.locator('[data-a="prot"][data-id="oth"]').click(); p.wait_for_timeout(100); assert 'Vegetables: +1' in body(p)
     p.locator('.tap').click(); p.wait_for_timeout(2200)
@@ -919,7 +919,7 @@ with sync_playwright() as pw:
     db = json.loads(urllib.request.urlopen(B + '/__dump').read()); bf = [e for e in db['entries'] if not e.get('del') and e['type'] == 'dbefore' and e['centre'] == 'NKW' and e['date'] == '2026-11-19'][0]['data']
     assert bf['nc'] == {'mm': True, 'bea': True}, bf
     p.evaluate("go('after')"); p.wait_for_timeout(200)   # the step shows after the portions are finished; the screen is the same
-    assert 'The foods did not remain the same' in body(p), body(p)[:900]
+    assert 'The foods left were not the same' in body(p), body(p)[:900]
     p.locator('[data-a="byFood"]').click(); p.wait_for_timeout(150)
     assert [p.locator('#q_pf_%s' % k).count() for k in ['mm', 'bea', 'oth']] == [1, 1, 1] and 'Vegetables (portions)' in body(p), body(p)[:1500]
     p.fill('#q_pf_mm', '0'); p.fill('#q_pf_bea', '6'); p.fill('#q_pf_oth', '2'); shot(p, '34_leftovers_no_quantities'); tapt(p, 'Save'); p.wait_for_timeout(600)
@@ -931,7 +931,7 @@ with sync_playwright() as pw:
     def inbox(): return json.loads(urllib.request.urlopen(B + '/__inbox').read())
     urllib.request.urlopen(B + '/__reader?mode=ok').read()
     signout(p); p.locator('[data-a="mode"][data-m="delivery"]').click(); pin(p, '5555'); p.wait_for_timeout(400)
-    dayOpen(p); t = body(p); assert p.locator('label.snap-btn').count() == 1 and 'picture today' not in t and 'pictures today' not in t and 'still to send' not in t and p.locator('.snap-mark').count() == 0, t[:400]
+    dayOpen(p); t = body(p); assert p.locator('label.snap-btn').count() == 1 and 'photo today' not in t and 'photos today' not in t and 'still to send' not in t and p.locator('.snap-mark').count() == 0, t[:400]
     # beta 1.17 (Mauro, 30/11: the Chrome menu of the office phone has no way to put the app on the home screen): its own button, also after "Not now"
     assert p.evaluate("KV.get('installNo', false)") or True
     p.evaluate("KV.set('installNo', true); KV.set('installed', true); render()"); assert p.locator('main [data-a="installOpen"], main [data-a="install"]').count() == 1
@@ -942,19 +942,19 @@ with sync_playwright() as pw:
     # no internet: the picture is kept and the screen says so
     urllib.request.urlopen(B + '/__down').read(); ctx.set_offline(True)
     p.set_input_files('#cam', JPG); p.wait_for_timeout(900)
-    dayOpen(p); t = body(p); assert p.locator('.snap-last[aria-label="Picture kept"] img').count() == 1 and p.locator('.snap-mark.is-wait').count() == 1 and '1 picture today' in t and '1 still to send. It goes by itself when there is internet.' in t and 'Try again' not in t, t[:500]
+    dayOpen(p); t = body(p); assert p.locator('.snap-last[aria-label="Photo kept"] img').count() == 1 and p.locator('.snap-mark.is-wait').count() == 1 and '1 photo today' in t and '1 still to send. It goes by itself when there is internet.' in t and 'Try again' not in t, t[:500]
     p.set_input_files('#cam', JPG); p.wait_for_timeout(900); p.set_input_files('#cam', JPG); p.wait_for_timeout(900)
-    dayOpen(p); t = body(p); assert p.locator('.snap-mark.is-wait').count() == 3 and '3 pictures today' in t and '3 still to send. They go by themselves when there is internet.' in t, t[:500]
+    dayOpen(p); t = body(p); assert p.locator('.snap-mark.is-wait').count() == 3 and '3 photos today' in t and '3 still to send. They go by themselves when there is internet.' in t, t[:500]
     assert p.evaluate("document.documentElement.scrollWidth <= window.innerWidth"); shot(p, '35_snap_waiting')
     # the app closed and opened again, the database still not reached: the pictures are still on the phone
     ctx.set_offline(False); p.reload(); p.wait_for_timeout(1500)
-    dayOpen(p); t = body(p); assert p.locator('label.snap-btn').count() == 1 and '3 pictures today' in t and '3 still to send' in t and p.locator('.snap-last').count() == 0, t[:500]
+    dayOpen(p); t = body(p); assert p.locator('label.snap-btn').count() == 1 and '3 photos today' in t and '3 still to send' in t and p.locator('.snap-last').count() == 0, t[:500]
     kept = p.evaluate("new Promise(ok => { const r = indexedDB.open('cyp-eat-photos', 1); r.onsuccess = () => { const q = r.result.transaction('p').objectStore('p').count(); q.onsuccess = () => ok(q.result); }; })"); assert kept == 3, kept
     assert inbox() == []
     # the internet is back: they go by themselves, one at a time, and leave the phone
     errors[:] = [e for e in errors if 'ERR_EMPTY_RESPONSE' not in e]   # the database was not reachable: the browser says so, the app goes on
     urllib.request.urlopen(B + '/__up').read(); p.evaluate("window.dispatchEvent(new Event('online'))"); p.wait_for_timeout(3000)
-    dayOpen(p); t = body(p); assert 'All sent' in t and 'still to send' not in t and '3 pictures today' in t and p.locator('.snap-mark.is-sent').count() == 3, t[:500]
+    dayOpen(p); t = body(p); assert 'All sent' in t and 'still to send' not in t and '3 photos today' in t and p.locator('.snap-mark.is-sent').count() == 3, t[:500]
     ib = inbox(); assert len(ib) == 3 and all(not x['done'] and x['bytes'] > 1000 and x['readN'] == 0 for x in ib), ib
     kept = p.evaluate("new Promise(ok => { const r = indexedDB.open('cyp-eat-photos', 1); r.onsuccess = () => { const q = r.result.transaction('p').objectStore('p').count(); q.onsuccess = () => ok(q.result); }; })"); assert kept == 0 and p.evaluate("JSON.parse(localStorage.getItem('eat-out')).length") == 0
     shot(p, '36_snap_sent')
@@ -963,7 +963,7 @@ with sync_playwright() as pw:
     dayOpen(p); t = body(p); assert '3 photos to check' in t and 'Check the next photo' in t, t[:700]
     assert 'All the photos to check (3)' in t and p.locator('[data-a="inboxPick"]').count() == 3, t[:900]   # beta 1.47: browse the photos
     tapt(p, 'Check the next photo'); p.wait_for_timeout(1500)
-    dayOpen(p); t = body(p); assert 'New delivery note' in t and 'check every number with the picture' in t and 'Picture taken on' in t and p.input_value('#nno') == '28301' and p.input_value('#q_mm') == '12' and p.locator('main img.photo.rdimg.rdbig').count() == 1, t[:700]
+    dayOpen(p); t = body(p); assert 'New delivery note' in t and 'Check every number with the photo' in t and 'Photo taken on' in t and p.input_value('#nno') == '28301' and p.input_value('#q_mm') == '12' and p.locator('main img.photo.rdimg.rdbig').count() == 1, t[:700]
     shot(p, '37_check_photo')
     # beta 1.47: Previous and Next on the photo
     assert 'Photo 1 of 3' in body(p)
@@ -983,7 +983,7 @@ with sync_playwright() as pw:
     p.evaluate("go('deliver')"); p.wait_for_timeout(600)
     # a photo that is not needed leaves the list, asked twice; beta 1.24: a copy of a note already saved is said so
     p.locator('[data-a="dvHand"]').count(); tapt(p, 'Check the next photo'); p.wait_for_timeout(1500)
-    dayOpen(p); t = body(p); assert 'Note 28301 is already saved (Holy Family, Thu 19 Nov): this photo is probably a copy.' in t, t[:900]   # the reader read 28301, saved before
+    dayOpen(p); t = body(p); assert 'Note 28301 is already saved (Holy Family, Thu 19 Nov). This photo is probably a copy.' in t, t[:900]   # the reader read 28301, saved before
     p.fill('#nno', '28399'); p.evaluate("render()"); p.wait_for_timeout(150)
     assert 'is already saved' not in body(p) and p.get_by_role('button', name='Not needed (a copy, or not a note): take this photo off the list').count() == 1
     p.fill('#nno', '28301'); p.evaluate("render()"); p.wait_for_timeout(150)

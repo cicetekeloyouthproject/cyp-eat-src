@@ -3,7 +3,7 @@ function installModal() {
   var auto = S.instAuto, done = isStandalone() && !S.installEvt;
   return sheet('it', 'Put CYP EAT on this ' + deviceWord(),
     (done ? '<p>CYP EAT is already on this ' + deviceWord() + '. Open it from the home screen or the list of apps.</p>' : (S.installEvt ? '' : '<p>' + installHow() + '</p>')) +
-    small('Open it once with internet. After that it opens without internet, and what you save is sent when internet comes back.') +
+    small('Open it once with internet. Then it opens without internet and sends what you save when internet is back.') +
     (auto ? (S.installEvt ? btn('Not now', 'data-a="installNo"') : '<div class="two">' + btn('Already done', 'data-a="installNo"') + btn('Not now', 'data-a="installNo"') + '</div>') : ''),
     !done && S.installEvt ? btn('Install CYP EAT', 'data-a="install" data-focus', 'primary block') : '');
 }
@@ -24,14 +24,14 @@ SCREENS.nolink = function () {
   var canPaste = navigator.clipboard && navigator.clipboard.readText;
   return projectLogo() + title('Open the link you received') +
     '<p>Tap the CYP EAT link in the message (WhatsApp, SMS, e-mail).</p>' +
-    '<p>If CYP EAT is already on the home screen and opens this page: copy the link from the message and paste it here. This is needed only once.</p>' +
+    '<p>If CYP EAT is already on the home screen and opens this page, copy the link from the message and paste it here. Only once.</p>' +
     (canPaste ? btn('Paste the link', 'data-a="linkClip"', 'primary block') : '') +
     card(field('The link', 'lk', '<input id="lk" class="cyp-input" type="url" autocomplete="off" autocapitalize="off" data-f="lk" value="' + esc(S.f.lk || '') + '">') +
       (S.msg ? banner('danger', esc(S.msg), 'alert') : '') + btn('Open', 'data-a="linkOpen"', canPaste ? '' : 'primary block'));
 };
 SCREENS.setup = function () {
   function pf(id, lab) { return field(lab, id, '<input id="' + id + '" class="cyp-input" inputmode="numeric" type="password" maxlength="4" autocomplete="off" data-f="' + id + '" value="' + esc(S.f[id] || '') + '">'); }
-  return title('First use: the two PINs') +
+  return title('The two PINs') +
     card(h3('Data entry PIN') + small('For everyone who counts. 4 numbers.') + pf('p1', 'PIN') + pf('p2', 'PIN again')) +
     card(h3('Overview PIN') + small('For who sees all the centres and changes the settings. 4 numbers.') + pf('p3', 'PIN') + pf('p4', 'PIN again')) +
     (S.msg ? banner('danger', esc(S.msg), 'alert') : '') +
@@ -41,7 +41,7 @@ SCREENS.signin = function () {
   /* beta 1.46 (review with the mobile skill): the three accesses first, under the thumb; how to put the app on the phone after them */
   return projectLogo() + title('Sign in') +
     modeBtn('entry', 'food', 'Enter data', 'Food and people', true) + modeBtn('delivery', 'truck', 'Deliveries', 'Photo of the delivery note') + modeBtn('admin', 'chart', 'Overview', 'All centres') + installBox() +
-    (S.online ? '' : banner('warn', 'No internet. You can sign in only on a phone where you already signed in with internet.')) +
+    (S.online ? '' : banner('warn', 'No internet. You can sign in only on a phone already signed in with internet.')) +
     /* beta 1.37: what is still on this phone goes by itself, whoever signs in */
     (waitingCount() ? banner('', waitWords() + ' made on this ' + deviceWord() + ' ' + (waitingCount() === 1 ? 'is' : 'are') + ' waiting to be sent. ' + (waitingCount() === 1 ? 'It goes' : 'They go') + ' by ' + (waitingCount() === 1 ? 'itself' : 'themselves') + ', with the access that made ' + (waitingCount() === 1 ? 'it' : 'them') + '.' +
       (stuckWords() ? ' Waiting for a sign in with the new PIN: ' + stuckWords() + '.' : '')) : '') +
@@ -67,12 +67,12 @@ SCREENS.name = function () {
   var last = KV.get('me', {}).nid;
   return title('Who are you?') + (names.length ? names.map(function (n) {
     return '<div class="cyp-field">' + btn(esc(n.name), 'data-a="pickName" data-id="' + esc(n.id) + '"', 'block') + '<span class="cyp-field__help center">' + esc(n.role) + (n.id === last ? ' · Last time' : '') + '</span></div>';
-  }).join('') : '<p>No names yet. The overview adds them in Settings.</p>') +
+  }).join('') : '<p>No names yet. Add them from the overview, in Settings.</p>') +
     installCard() + btn('Sign out', 'data-a="signout"');
 };
 SCREENS.centre = function () {
   var me = KV.get('me', {}), lastC = me.nid === S.sess.nid ? me.centre : '';
-  return backBtn('name', 'Back') + title('Which centre are you counting for?') + '<p class="body-strong muted">' + esc(S.sess.name) + '</p>' +
+  return backBtn('name', 'Back') + title('Choose the centre') + '<p class="body-strong muted">' + esc(S.sess.name) + '</p>' +
     canteens(view()).map(function (c) { return '<div class="cyp-field">' + btn(esc(shown(c.name)), 'data-a="pickCentre" data-id="' + c.id + '"', 'block') + (c.id === lastC ? '<span class="cyp-field__help center">Last time</span>' : '') + '</div>'; }).join('');
 };
 /* More: who is signed in, and the tools that are not a page. The same place in the three CYP apps. */
@@ -111,7 +111,7 @@ function dayPickScreen() {
     cells += '<label' + (ds === t ? ' class="tod"' : '') + '><input type="radio" name="calday" data-a="calDay" data-d="' + ds + '" aria-label="' + dayName(ds) + (ds === t ? ', today' : '') + (st ? ', ' + (st === 'done' ? 'all meals finished' : 'counting') : '') + '"' + (on ? ' checked' : '') + (fut ? ' disabled' : '') + '><span>' + d + (st ? '<i class="sd' + (st === 'done' ? ' done' : '') + '"></i>' : '') + '</span></label>';
   }
   var cur = m0 === t.slice(0, 8) + '01', isT = pick === t;
-  return title('Which day are you counting?') +
+  return title('Choose the day') +
     list(row('', esc(centreName(c)), 'Centre', btn('Change the centre', 'data-a="centreAsk"'))) +
     '<p class="muted">Look at the day, then confirm.</p>' +
     card(pager(MONTHS[mo - 1] + ' ' + y, 'calMonth', -1, 1, cur) +

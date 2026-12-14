@@ -46,17 +46,17 @@ function orderCard(db, c, monday, wide) {
       var kv = [['In the menu', q(x.it, x.r.menu)]]; if (x.r.ref != null) kv.push(['For the people of the menu', q(x.it, x.r.ref)]); if (x.r.usual != null) kv.push(['For the portions counted', q(x.it, x.r.usual)]); kv.push(['Delivered', x.r.got == null ? 'Not yet' : q(x.it, x.r.got)]);
       return '<div class="ordfood"><p class="body-strong">' + esc(x.it.name) + ' ' + TG[x.st] + '</p>' + kv.map(function (r) { return '<div class="ordfood__n"><span>' + r[0] + '</span><span class="num">' + r[1] + '</span></div>'; }).join('') + '</div>';
     }).join('');
-  return card(h3('Order of the week') + (o.copied ? banner('', 'No menu saved for this week: the menu of the week of ' + dmy(o.copied) + ' is used.') : '') +
+  return card(h3('Order of the week') + (o.copied ? banner('', 'No menu saved for this week. The app uses the menu of the week of ' + dmy(o.copied) + ' is used.') : '') +
     says.map(function (t) { return '<p class="body-strong">' + t + '</p>'; }).join('') + body +
     small('Reference: ' + refWords(db, monday) + '. Portions counted: the mean of the last counted days of the same day of the week. Eggs, beans and mealie meal have no reference yet.'), 'data-order');
 }
 function planCard(db, cs, sel, wide) {
-  if (!sel) return card(h3('Menu of the week') + small('The menu of the week of each kitchen against what happened: food taken out of the store and people counted at lunch.') + list(cs.map(function (c) {
+  if (!sel) return card(h3('Menu of the week') + small('Menu of the week of each kitchen against the food taken out and the people counted at lunch.') + list(cs.map(function (c) {
     var w = planWeek(db, c.id);
     return linkRow('clip', esc(shown(c.name)), !w.has ? 'No menu of the week saved for this week' : (w.days.length ? plural(w.over, 'food', 'foods') + ' taken out above the menu of the week · ' + (w.fewer ? w.fewer + ' fewer people at lunch than planned' : 'lunch as planned or more') : 'Menu of the week saved, no day of it yet'), openAt(c), w.has ? (w.over ? tag('warn', 'Check') : tag('ok', 'Menu of the week saved')) : tag('', 'No menu of the week'));
   }).join('')), 'data-plan');
   var w = planWeek(db, sel), ppl = [], food = [];
-  if (!w.has) return card(h3('Menu of the week') + '<p class="muted">No menu of the week saved for this week. The kitchen or the deliveries person writes it: a photo of the paper, or by hand.</p>', 'data-plan');
+  if (!w.has) return card(h3('Menu of the week') + '<p class="muted">No menu of the week saved for this week. The kitchen or the deliveries person writes it, from a photo of the paper or by hand.</p>', 'data-plan');
   var pr = [], fr = [];
   w.days.forEach(function (x) {
     var dn = dayName(x.date);
@@ -68,9 +68,9 @@ function planCard(db, cs, sel, wide) {
     for (var o in (x.k.day.o || {})) ppl.push([dayName(x.date), 'For ' + esc(o), nf(x.k.day.o[o]), 'not counted', '–']);
     x.k.food.forEach(function (f) { var it = eatItem(db, f.id); food.push([dayName(x.date), esc(it.name) + ' (' + esc(it.unit) + ')', f.plan == null ? 'not in the menu of the week' : fmt(f.plan), !f.before ? 'no count' : (f.out == null ? 'not counted' : fmt(f.out)), f.diff == null ? '–' : (f.diff > 0 ? tag('warn', sg(f.diff)) : sg(f.diff))]); });
   });
-  return card(h3('Menu of the week') + small('Lunch is counted; dinner and the other places take the number of the menu of the week.') +
+  return card(h3('Menu of the week') + small('Lunch is counted. Dinner and the other places take the number of the menu of the week.') +
     (ppl.length ? (wide ? table([['Day'], ['Meal'], ['Menu', 1], ['Counted', 1], ['Difference', 1]], ppl, null, { dense: true }) : list(pr.join(''))) : '<p class="muted">No day of the menu of the week yet.</p>') +
-    h3('Food: menu of the week and taken out') + small('Taken out: the quantities written in the morning. Above the menu of the week, the food should come back in the leftovers.') +
+    h3('Food: menu of the week and taken out') + small('Taken out: quantities written in the morning. Food taken out above the menu of the week should come back as leftovers.') +
     (food.length ? (wide ? table([['Day'], ['Food'], ['Menu', 1], ['Taken out', 1], ['Difference', 1]], food, null, { dense: true }) : list(fr.join(''))) : '<p class="muted">No food in the menu of the week or in the counts yet.</p>'), 'data-plan');
 }
 /* what opens one centre: the whole row, band or table row, with chevron-right (design system of 24/11, no Open button) */
@@ -167,7 +167,7 @@ SCREENS.overview = function () {
       var t2 = {}, n = 0; notes.forEach(function (x) { if (!eatNoteHas(x, c.id)) return; n++; var xq = eatNoteQ(x, c.id); for (var k in xq) t2[k] = (t2[k] || 0) + xq[k]; });
       return row('truck', esc(shown(c.name)), n ? plural(n, 'note', 'notes') + ' · ' + esc(noteItems(db, t2)) : 'Nothing');
     }).join('')) + (gaps.length ? banner('danger', 'Numbers not saved: ' + gapsText(gaps)) : '') + btn('Open the delivery notes', 'data-a="go" data-to="deliveries"') +
-      h2('In the store: expected and counted') + '<div class="cyp-note"><p>The store and the cold room together. Start of the week + delivered − cooked (from the daily counts) = expected. Next to it, the count at the end of the week. A difference is food that is not explained.</p></div>' +
+      h2('In the store: expected and counted') + '<div class="cyp-note"><p>Store and fridge together. Start of the week + delivered − cooked (daily counts) = expected, beside the count at the end of the week. A difference is food not explained.</p></div>' +
       (sel ? checkCard(db, sel, wide) : list(cs.map(function (c) { var k = checkSummary(db, c.id); return linkRow('box', esc(shown(c.name)), k[1], openAt(c), k[0]); }).join('')));
   }
   var i = OVSECS.map(function (x) { return x[0]; }).indexOf(sec), next = OVSECS[i + 1];
@@ -206,7 +206,7 @@ function checkCard(db, c, wide) {
   });
   var head = small((w.startCounted ? 'Start: counted ' + dayName(w.startDate) : (w.startDate ? 'Start: the stock on Monday morning, from the count of ' + dayName(w.startDate) : 'Start: no count before this week')) + '. ' +
     (w.endDate ? 'End: counted ' + dayName(w.endDate) : 'End: not counted yet') + '. Daily food counted on ' + w.daysFood + ' of ' + plural(w.days, 'day', 'days') + (w.daysSkipped ? ' (' + w.daysSkipped + ' marked not counted)' : '') + '.');
-  var warn = miss && w.daysFood < w.days ? '<div class="cyp-note cyp-note--warn"><b>Check the days without a daily count first</b><p>Food cooked on a day without a daily count is not in "cooked", so it shows as short. Check those days first.</p></div>' : '';
+  var warn = miss && w.daysFood < w.days ? '<div class="cyp-note cyp-note--warn"><b>Check the days without a daily count first</b><p>Food cooked on a day without a daily count is not in "cooked" and shows as short.</p></div>' : '';
   return '<div class="cyp-card cyp-card--stack" data-check="' + c + '">' + h3(esc(centreName(c))) + head +
     (rows ? (wide ? table([['Item'], ['Unit'], ['Start', 1], ['Delivered', 1], ['Cooked', 1], ['Expected', 1], ['Counted', 1], ['Difference', 1]], trs, null, { dense: true }) : list(rows)) : '<p class="muted">Nothing yet.</p>') + warn + '</div>';
 }
@@ -235,7 +235,7 @@ function removeDayCard(db) {
   var f = S.f, cs = canteens(db), t = todayStr();
   if (!f.rc || !eatCentre(db, f.rc)) f.rc = cs.length ? cs[0].id : ''; if (!f.rd) f.rd = t; f.rt = f.rt || {};
   var found = rmFound(db, f.rc, f.rd), picked = found.filter(function (g) { return rmOn(g.id); });
-  return '<div class="cyp-note"><p>For a day counted to try the app, or counted on the wrong day. The delivery notes are not touched.</p></div>' +
+  return '<div class="cyp-note"><p>A day counted to try the app, or on the wrong day. The delivery notes stay.</p></div>' +
     card(selectField('Centre', 'rc', cs.map(function (c) { return [c.id, shown(c.name)]; }), f.rc, 'rmCentre') +
       field('Day', 'rd', '<input id="rd" class="cyp-input" type="date" max="' + t + '" value="' + esc(f.rd) + '" data-a-change="rmDay">')) +
     h2('Saved on ' + dayName(f.rd) + ', ' + esc(centreName(f.rc))) +
@@ -248,7 +248,7 @@ function rmModal() {
   var db = view(), picked = rmPicked(db);
   return sheet('rmt', 'Remove these counts?', '<p class="body-strong">' + esc(centreName(S.f.rc)) + ', ' + dayName(S.f.rd) + '</p>' +
     list(picked.map(function (g) { return row(g.icon, g.name, rmLine(g)); }).join('')) +
-    '<div class="cyp-note cyp-note--warn"><p>They leave the app, the overview and the Excel on every phone. This cannot be undone in the app.</p></div>',
+    '<div class="cyp-note cyp-note--warn"><p>They leave the app, the overview and the Excel on every phone. This cannot be undone.</p></div>',
     btn('Yes, remove', 'data-a="rmDo"', 'danger block'));
 }
 /* beta 1.47: how often the reader was right, on the last 30 notes saved from a photo, and on the 30 before them: is it learning? */
@@ -301,7 +301,7 @@ SCREENS.settings = function () {
             var k = 'fx_' + c.id + '_' + m, fx = c.fixed && c.fixed[m] ? c.fixed[m] : '', val = S.f[k] != null ? S.f[k] : fx;
             return '<div class="cyp-field"><label for="' + k + '">' + m + ': ' + (fx ? 'always ' + fx + ' portions, not counted' : 'counted by tapping') + '</label><div class="inl"><input id="' + k + '" class="cyp-input num" type="text" inputmode="numeric" aria-label="' + m + ' at ' + esc(shown(c.name)) + ': fixed number of portions, empty when counted" data-f="' + k + '" value="' + esc(String(val)) + '">' + btn('Save', 'data-a="fixSave" data-id="' + c.id + '" data-m="' + m + '"') + '</div></div>';
           }).join('') +
-          small('A number: the meal always has that many portions and nobody counts it. Empty: counted by tapping.') +
+          small('With a number, the meal always has that many portions and nobody counts it. Empty, the portions are counted by tapping.') +
           choice('', [{ l: 'Leftovers at the end of the day: ' + (c.left ? 'counted' : 'not counted'), on: !!c.left, at: 'data-a="cleft" data-id="' + c.id + '"' }], { many: true, aria: 'Leftovers' }) +
           /* beta 1.46: "Dinner is cooked with the leftovers of lunch" taken out: since beta 1.43 the leftovers are counted after dinner */
           ((c.groups || []).length ? small('Also eat here (counted apart):') + list(c.groups.map(function (g) { return row('', esc(g), '', '<button class="cyp-btn cyp-btn--danger" data-a="grpOff" data-id="' + c.id + '" data-g="' + esc(g) + '" aria-label="Remove ' + esc(g) + '">Remove</button>'); }).join('')) : small('Also eat here (counted apart): nobody')) +
@@ -309,7 +309,7 @@ SCREENS.settings = function () {
       }).join('');
     },
     food: function () {
-      return card(h3('How each food is counted in the store') + small('In its own unit (kg, chicken, egg), or by the bag, tray, can, pack or piece. For those, write how much is in one. Leftovers are written in portions: empty = the size of a portion comes from the menu of the week (a chicken: 10 portions).') + db.items.map(function (it) {
+      return card(h3('How each food is counted in the store') + small('In its own unit (kg, chicken, egg), or by bag, tray, can, pack or piece, with how much is in one. Leftovers are in portions. Empty: the size of a portion comes from the menu of the week (a chicken: 8 portions).') + db.items.map(function (it) {
         var un = S.f['un_' + it.id] || it.unit, pack = un !== it.use, per = S.f['pe_' + it.id] != null ? S.f['pe_' + it.id] : (it.unit === un && it.per ? it.per : '');
         return '<div class="qrow rowform">' + field(esc(it.name) + ': counted in', 'un_' + it.id, '<select id="un_' + it.id + '" class="cyp-input" data-a-change="unitSel" data-id="' + it.id + '">' + [it.use].concat(EAT_PACKS.filter(function (u) { return u !== it.use && (u !== 'pieces' || it.use === 'kg'); })).map(function (u) { return '<option value="' + u + '"' + (u === un ? ' selected' : '') + '>' + esc(unitOne(u)) + '</option>'; }).join('') + '</select>') +
           (pack ? field('1 ' + esc(unitOne(un)) + ' = (' + esc(it.use) + ')', 'pe_' + it.id, '<input id="pe_' + it.id + '" class="cyp-input num" type="text" inputmode="decimal" value="' + esc(String(per)) + '" data-f="pe_' + it.id + '">') : '') +
@@ -319,23 +319,23 @@ SCREENS.settings = function () {
     places: function () { return placesCard(db); },
     pins: function () {
       return card(h3('PINs') + btn('Change the data entry PIN', 'data-a="pinChange" data-w="entry"') + btn('Change the overview PIN', 'data-a="pinChange" data-w="admin"') + btn(db.settings && db.settings.delivery ? 'Change the deliveries PIN' : 'Set the deliveries PIN', 'data-a="pinChange" data-w="delivery"') + small('Deliveries: the person who brings the food takes a photo of each delivery note.')) +
-        card(h3('Link to the app') + btn('Copy the link', 'data-a="copyLink"') + small('One link for everyone: the PIN typed decides what opens (data entry, deliveries or overview). Send the link and, in another message, the PIN of that person.'));
+        card(h3('Link to the app') + btn('Copy the link', 'data-a="copyLink"') + small('Everyone gets the same link. The PIN decides what opens: data entry, deliveries or overview. Send the link and the PIN in two messages.'));
     },
     reader: function () {
       /* beta 1.47: what the reader is told besides the photo: the last notes of each place and the corrections of the office */
       var ls = eatReaderLessons(db), kn = eatReaderKnow(db);
       return readerCard() + card(h3('What the reader has learned') +
-        small('Each note saved from a photo keeps what the reader read. Where the office corrected it, the reader is told the mistake the next time, with what the last notes of each place carried.') +
+        small('Each note saved from a photo keeps what the reader read. When the office corrects a note, the reader gets the mistake with the next photo.') +
         readerScore(db) +
-        (ls.length ? h3('Mistakes it is told about') + list(ls.map(function (l) { return row('', esc(l.charAt(0).toUpperCase() + l.slice(1)), ''); }).join('')) : '<p class="muted">No corrections yet: they come with the notes saved from a photo from beta 1.47.</p>') +
-        small('The last photos it read wrong are sent with each new photo, with the right answer, as examples (at most 2).') +
+        (ls.length ? h3('Mistakes it is told about') + list(ls.map(function (l) { return row('', esc(l.charAt(0).toUpperCase() + l.slice(1)), ''); }).join('')) : '<p class="muted">No corrections yet.</p>') +
+        small('Each new photo goes with the last 2 photos read wrong and their right answer.') +
         fold('readerknow', 'What the reader is told', '', '<p class="small">' + esc(kn) + '</p>'));
     },
     backup: function () {
       var b = S.backup || {};
-      return card('<p>' + (b.on ? tag('ok', 'On') : tag('warn', 'Not started')) + ' A copy of the database is saved every night at about 2:00, Ndola time, in the Drive folder "CYP EAT backups".</p>' +
+      return card('<p>' + (b.on ? tag('ok', 'On') : tag('warn', 'Not started')) + ' Every night at about 2:00, Ndola time, a copy of the database goes to the Drive folder "CYP EAT backups".</p>' +
         '<p class="body-strong">' + (b.last ? 'Last backup: ' + esc(localTime(b.last)) : 'No backup yet.') + '</p>' +
-        small('The photos of the delivery notes are already files on Drive. A copy is also saved at the first change of each day.'));
+        small('The photos of the delivery notes are already on Drive. A copy is also saved at the first change of each day.'));
     },
     remove: function () { return removeDayCard(db); },
     comments: function () { return commentsCard(db); },
@@ -352,7 +352,7 @@ SCREENS.settings = function () {
 function cmDock() { return S.modal === commentModal && WIDE.matches; }
 function commentModal() {
   return (WIDE.matches ? function (h) { return h.replace('class="cyp-sheet-layer" role="dialog" aria-modal="true"', 'class="cyp-sheet-layer cmdock" role="dialog" aria-modal="false"'); } : function (h) { return h; })(sheet('cmt', 'Comment', (S.f.con ? '<p class="small muted">On the screen:</p><p class="cmon" data-cmon>' + esc(S.f.con) + '</p>' : '') +
-    (WIDE.matches ? small('The page stays open next to this panel. To comment on another part, tap the comment button at the top again.') : '') + field('Your comment', 'ct', '<textarea id="ct" class="cyp-input" data-f="ct" data-focus>' + esc(S.f.ct || '') + '</textarea>') +
+    (WIDE.matches ? small('The page stays open beside this panel. To comment on another part, tap the comment button again.') : '') + field('Your comment', 'ct', '<textarea id="ct" class="cyp-input" data-f="ct" data-focus>' + esc(S.f.ct || '') + '</textarea>') +
     (S.sess && S.sess.mode === 'admin' ? field('Your name', 'cn', '<input id="cn" class="cyp-input" data-f="cn" value="' + esc(S.f.cn || KV.get('cname', '')) + '">') : ''),
     btn('Save the comment', 'data-a="commentSave"', 'primary block')));
 }

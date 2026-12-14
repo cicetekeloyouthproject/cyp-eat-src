@@ -33,7 +33,7 @@ var RFIELD = { no: 'the red number', date: 'the date', centre: 'the place', food
 function readerWeak() {
   var st = eatReaderStats(view(), 30), w = [];
   for (var k in st.f) { var x = st.f[k]; if (x.n >= 5 && x.ok / x.n < 0.8) w.push(RFIELD[k] + ' (wrong ' + (x.n - x.ok) + ' times in ' + x.n + ')'); }
-  return w.length ? ' The reader often gets wrong ' + w.join(', ') + ': look at it first.' : '';
+  return w.length ? ' The reader often gets wrong ' + w.join(', ') + '. Look at it first.' : '';
 }
 /* beta 1.47: how the meals of a day without a count were guessed */
 function guessWhy(db, gm) {
@@ -63,7 +63,7 @@ SCREENS.ovcentre = function () {
     weekNotesCard(db, c, a) + phoneFold('plan', 'Menu of the week and order', '', orderCard(db, c, S.week, wide) + planCard(db, cs, c.id, wide)) + h2('Fridge count') + checkCard(db, c.id, wide);
 };
 /* beta 1.34 (Mauro, 1/12: "che significa not accounted?"): the same words wherever the number is shown */
-var UNACC_TXT = 'Not accounted: the portions cooked that are neither counted as eaten nor as left (cooked − eaten − left). Above 0: portions gone without a count. Below 0: more portions counted than cooked, so a count or the portions cooked are wrong.';
+var UNACC_TXT = 'Portions cooked and neither eaten nor left (cooked − eaten − left). Above 0: portions gone without a count. Below 0: a count or the portions cooked are wrong.';
 /* beta 1.39: the fridge of each canteen, this week and the week before: when it was counted and what it found */
 function fridgeCell(a) { return a.fridge ? (a.missing.length ? shortTag(a) : tag('ok', 'Counted ' + WD[eatWeekday(a.fridge)])) : (a.ended ? tag('', 'Not counted') : 'Not yet'); }
 function fridgeCard(db, cs, mon, t, wide) {
@@ -72,7 +72,7 @@ function fridgeCard(db, cs, mon, t, wide) {
   /* on a phone one line for each canteen, the two weeks under its name (a table of three columns did not fit) */
   var body = wide ? table([['Canteen'], ['This week'], ['Last week']], list.map(function (x) { return [ovName(x.c), x.now, x.before]; }), null, { go: list.map(at) })
     : list.map(function (x) { return '<a href="#" class="ovfr" ' + at(x) + '><span class="ovfr__name">' + ovName(x.c) + goIc() + '</span><span class="ovfr__wk"><span class="muted">This week</span> ' + x.now + '</span><span class="ovfr__wk"><span class="muted">Last week</span> ' + x.before + '</span></a>'; }).join('');
-  return card(body) + small('A food short counts above 10% of what was expected (the canteens have no scale). Open a canteen to see each food.');
+  return card(body) + small('A food is short when it is more than 10% below what was expected. The canteens have no scale. Open a canteen to see each food.');
 }
 /* beta 1.32: the comments of the days of a canteen in the week shown */
 function weekNotes(db, c, a) { return a.days.map(function (x) { var e = eatGet(db, 'dnote', c.id, x.date, ''); return { date: x.date, t: dayNoteText(db, c.id, x.date), ask: !!(e && e.data.ask), ans: !!(e && e.data.ans) }; }).filter(function (n) { return n.t; }); }
@@ -106,7 +106,7 @@ function noteReadCard(db, c, d) {
   /* beta 1.56: the kitchen asks for a change; Mulenga decides, the office marks it answered */
   if (n.data.ask) body += '<div class="nrrow" data-ask><div class="nrrow__t"><span class="body-strong">' + askTag({ ask: true, ans: n.data.ans }) + '</span><span class="small muted">' + (n.data.ans ? 'The kitchen has its answer.' : 'Mulenga decides. Tell the kitchen, then mark it here.') + '</span></div>' +
     (S.sess.mode === 'admin' ? btn(n.data.ans ? 'Not answered yet' : 'Mark as answered', 'data-a="askDone" data-id="' + c.id + '" data-d="' + d + '" data-v="' + (n.data.ans ? '0' : '1') + '"') : '') + '</div>';
-  if (!r) body += small('Read when there is internet.');
+  if (!r) body += small('Read with internet.');
   else if (r.busy) body += '<p class="muted" aria-live="polite">Reading the comment…</p>';
   else if (!r.ok) body += small(r.error === 'no_reader' ? 'The reader is off (Settings > Photo reader).' : 'The comment could not be read now.') + btn('Read again', 'data-a="nrAgain" data-k="' + esc(k) + '"');
   else {
@@ -162,10 +162,10 @@ function generalCard(db, cs, t) {
     /* the food traced of each kind: between the first and the last fridge count of its last weeks */
     var fa = o.foodBy.sch, fb = o.foodBy.hol, cell = function (x, it) { var f = x ? x.food[it.id] : null; if (!f || !f.total || f.pct == null) return ''; var rest = Math.round((f.gap - f.maybe) * 100) / 100; return (f.pctMaybe < 90 ? tag('warn', f.pct + '%') : f.pct + '%') + (f.pctMaybe < 90 && rest > 0 ? '<span class="small muted"> ' + esc(qtyUnit(rest, it.unit)) + ' not traced</span>' : ''); };
     db.items.forEach(function (it) { var x = cell(fa, it), y = cell(fb, it); if (x || y) rows += '<div class="ovtwo__r" role="row"><span role="rowheader">' + esc(it.name) + ' traced</span><span role="cell">' + (x || '–') + '</span><span role="cell">' + (y || '–') + '</span></div>'; });
-    var per = function (x) { return x ? WDL[eatWeekday(x.store.startDate)] + ' ' + dmy(x.store.startDate).slice(0, 5) + ' to ' + WDL[eatWeekday(x.store.endDate)] + ' ' + dmy(x.store.endDate).slice(0, 5) : 'needs two fridge counts'; };
+    var per = function (x) { return x ? WDL[eatWeekday(x.store.startDate)] + ' ' + dmy(x.store.startDate).slice(0, 5) + ' to ' + WDL[eatWeekday(x.store.endDate)] + ' ' + dmy(x.store.endDate).slice(0, 5) : 'needs two weekly stock counts'; };
     two = two.replace(/<\/div>$/, rows + '<div class="ovtwo__r" role="row"><span role="rowheader">Food traced between</span><span role="cell" class="small">' + per(fa) + '</span><span role="cell" class="small">' + per(fb) + '</span></div></div>'); rows = '';
     return h3('<span class="' + placeClass(c.id) + ' ovname"><i class="cyp-swatch"></i>' + esc(shown(c.name)) + '</span>') + two;
-  }).join('') + small('Left over and not accounted: out of the portions cooked. Food traced: taken out (written) + left in the fridge, out of the stock at the first count + delivered; a week between two counts belongs to the kind of most of its days from Monday to Friday. Yellow: a day of the week a quarter above or below the mean; food traced under 90%.');
+  }).join('') + small('Left over and not accounted: share of the portions cooked. Food traced: taken out (written) plus left in the fridge, as a share of the stock at the first count plus deliveries. A week between two counts goes with the kind of most of its days from Monday to Friday. Yellow: a day of the week a quarter above or below the mean, or food traced under 90%.');
 }
 function shortTag(a) { return tag(a.sure ? 'danger' : 'warn', plural(a.missing.length, 'food', 'foods') + ' short'); }
 function useWords(it, v) { return v == null ? '–' : (it.use === 'kg' ? Math.round(v * 1000) + ' g' : fmt(Math.round(v * 100) / 100) + ' ' + esc(it.use)); }
@@ -176,8 +176,8 @@ function accChecks(db, cs, accs) {
   cs.forEach(function (c, i) {
     var a = accs[i], nm = esc(shown(c.name));
     a.missing.forEach(function (m) { var it = eatItem(db, m.id); out.push([a.sure ? 0 : 1, c, nm + ': ' + esc(qtyUnit(m.n, m.unit)) + (m.unit.toLowerCase().indexOf(it.name.toLowerCase().slice(0, 4)) === 0 ? '' : ' of ' + esc(it.name.toLowerCase())) + ' missing in the weekly stock count of ' + dayName(a.fridge) + (m.portions ? ', about ' + plural(m.portions, 'portion', 'portions') : '') + (m.about ? ' (counted "about")' : '') + '.' + (a.sure ? '' : ' The food taken out is not written on ' + a.noFood.filter(function (d) { var k = eatWeekday(d); return k !== 6 && k !== 0; }).map(dayName).join(', ') + '.')]); });
-    if (a.unaccBig && a.unacc > 0) out.push([1, c, nm + ': ' + plural(a.unacc, 'portion', 'portions') + ' cooked and not accounted for (not eaten, not left) on ' + plural(a.unaccDays, 'day', 'days') + '.']);
-    if (a.unaccBig && a.unacc < 0) out.push([1, c, nm + ': ' + plural(-a.unacc, 'portion', 'portions') + ' more eaten and left than cooked: the portions cooked or counted are not right.']);
+    if (a.unaccBig && a.unacc > 0) out.push([1, c, nm + ': ' + plural(a.unacc, 'portion', 'portions') + ' cooked and not accounted on ' + plural(a.unaccDays, 'day', 'days') + '.']);
+    if (a.unaccBig && a.unacc < 0) out.push([1, c, nm + ': ' + plural(-a.unacc, 'portion', 'portions') + ' more eaten and left than cooked. The portions cooked or counted are wrong.']);
   });
   return out.sort(function (x, y) { return x[0] - y[0]; });
 }
@@ -233,7 +233,7 @@ function usageCard(db, cs, accs, mon, today, wide) {
   var cards = card(h3('Portions') + kv(shownCs.map(function (c) { var P = port[c.id]; return [esc(shown(c.name)), nf(Math.round(P.eaten / P.days)) + ' a day, ' + plural(P.days, 'day', 'days') + (P.cooked ? ' · ' + pct(P.left, P.cooked) + ' left · ' + pct(P.unacc, P.cooked) + ' not accounted' : '')]; }))) +
     ids.map(function (k) { return card(h3(esc(eatItem(db, k).name) + ' a portion') + kv(shownCs.filter(function (c) { return use[c.id].food[k]; }).map(function (c) { return [esc(shown(c.name)), per(c, k)]; }))); }).join('');
   return (wide ? card(table(head, rows)) : cards) +
-    small('The 4 weeks up to ' + dayName(shownTo) + ' (a day counts once it is over or complete). A portion: the food taken out ÷ the portions that ate it, on the days with both counted (a day with two proteins counts only when the portions of each are counted) (dinner and other places from the menu of the week when they are not counted). Portions left and not accounted: share of the portions cooked, on the days with the portions cooked and the leftovers written.');
+    small('The 4 weeks up to ' + dayName(shownTo) + ' (a day counts once it is over or complete). A portion: food taken out ÷ portions that ate it, on the days with both counted. Portions left and not accounted: share of the portions cooked.');
 }
 SCREENS.overview = function () {
   var db = view(), cs = canteens(db), wide = WIDE.matches, t = todayStr(), mon = S.week;
@@ -261,7 +261,7 @@ SCREENS.overview = function () {
       '<dl class="cyp-kv"><div><dt>Portions a day</dt><dd>' + por + '</dd></div><div><dt>Not accounted</dt><dd>' + una + '</dd></div><div><dt>Fridge</dt><dd>' + fr + '</dd></div></dl></a>';
   });
   out += h2('Canteens this week') + (wide ? card(table([['Canteen'], ['Verdict'], ['Days (Mon to Sun)'], ['Portions a day', 1], ['Not accounted', 1], ['Menu of the week'], ['Fridge']], rows, null, { go: go })) : cards) +
-    helpFold(small('<i class="dg dg--done"></i> complete · <i class="dg dg--part"></i> part written · <i class="dg dg--none"></i> nothing written · <i class="dg dg--absent"></i> nobody there or not counted · <i class="dg dg--off"></i> Saturday or Sunday, no count. Portions a day: the average of the days counted (counted + dinner and other places of the menu of the week), and against the menu of the week on the same days. ' + UNACC_TXT + ' In colour only above the margin: food short in the fridge over 10% of what passed through the store (20% when counted "about"), portions not accounted over 5% of the portions cooked.'), 'What the signs and numbers mean');
+    helpFold(small('<i class="dg dg--done"></i> complete · <i class="dg dg--part"></i> part written · <i class="dg dg--none"></i> nothing written · <i class="dg dg--absent"></i> nobody there or not counted · <i class="dg dg--off"></i> Saturday or Sunday, no count. Portions a day: average of the days counted (counted + dinner and other places of the menu of the week), and against the menu of the week on the same days. ' + UNACC_TXT + ' In colour only above the margin: food short in the fridge over 10% of what passed through the store (20% when counted "about"), portions not accounted over 5% of the portions cooked.'), 'What the signs and numbers mean');
   out += fold('general', 'All the weeks together', 'school days and holidays apart', generalCard(db, cs, t));
   var shortN = accs.filter(function (a) { return a.fridge && a.missing.length; }).length, frNot = accs.filter(function (a) { return !a.fridge; }).length;
   out += fold('fridge', 'Fridge count', shortN ? tag('warn', plural(shortN, 'canteen', 'canteens') + ' short') : (frNot ? plural(frNot, 'canteen', 'canteens') + ' not counted' : tag('ok', 'Counted')), fridgeCard(db, cs, mon, t, wide));
@@ -276,7 +276,7 @@ SCREENS.overview = function () {
   out += fold('check', 'To check', ck.length ? tag('warn', plural(byC.filter(function (x) { return x.length; }).length, 'canteen', 'canteens')) : 'Nothing', ckHtml);
   var gapRows = cs.map(function (c, i) { var g = accGaps(accs[i]); return g.length ? row('', '<span class="' + placeClass(c.id) + ' ovname"><i class="cyp-swatch"></i>' + esc(shown(c.name)) + '</span>', esc(g.join(' · '))) : ''; }).join('');
   var gapN = cs.filter(function (c, i) { return accGaps(accs[i]).length; }).length;
-  if (gapRows) out += fold('gaps', 'Not written yet', plural(gapN, 'canteen', 'canteens'), '<div data-gaps>' + list(gapRows) + '</div>' + small('Not a finding: without these the canteen cannot be judged. Food taken out on a day not written is not explained.'));
+  if (gapRows) out += fold('gaps', 'Not written yet', plural(gapN, 'canteen', 'canteens'), '<div data-gaps>' + list(gapRows) + '</div>' + small('Days not written. The food taken out on these days is not explained.'));
   out += fold('usage', 'What the counts say', 'the last 4 weeks', usageCard(db, cs, accs, mon, t, wide));
   /* the food of the week, canteen by canteen: what came in, what the menu asked, what was taken out, a portion, the fridge */
   var frows = [], fgo = [], fphone = '';
@@ -291,7 +291,7 @@ SCREENS.overview = function () {
     });
     if (lines) fphone += h3('<span class="' + placeClass(c.id) + ' ovname"><i class="cyp-swatch"></i>' + esc(shown(c.name)) + '</span>') + list(lines);
   });
-  out += fold('food', 'Food this week', '', small('Delivered: the delivery notes. Menu: the menu of the week, on the days written so far. Taken out: the daily counts. Fridge: start + delivered − cooked = expected, then the count. A minus is food that is not there; it is in colour above the margin.') +
+  out += fold('food', 'Food this week', '', small('Delivered: the delivery notes. Menu: the menu of the week, on the days written so far. Taken out: the daily counts. Fridge: start + delivered − cooked = expected, then the count. A minus is food missing, in colour above the margin.') +
     (frows.length ? (wide ? card(table([['Canteen'], ['Food'], ['Delivered', 1], ['Menu', 1], ['Taken out', 1], ['A portion', 1], ['Fridge'], ['Difference', 1]], frows, null, { go: fgo, dense: true })) : card(fphone)) : '<p class="muted">No food delivered or counted this week.</p>'));
   /* a portion, canteen against canteen: the same food should give about the same portion */
   var prow3 = [];
@@ -300,7 +300,7 @@ SCREENS.overview = function () {
     if (!got.length) return; var avg = got.reduce(function (s, x) { return s + x; }, 0) / got.length;
     prow3.push([esc(it.name)].concat(v.map(function (x) { return x == null ? '–' : (got.length > 1 && x > avg * 1.25 ? tag('warn', useWords(it, x)) : useWords(it, x)); })));
   });
-  if (prow3.length) out += fold('portion', 'A portion, canteen by canteen', '', small('The food taken out for one portion this week. In yellow: a quarter or more above the other canteens.') + card(table([['Food']].concat(cs.map(function (c) { return [esc(shown(c.name)), 1]; })), prow3, null, { dense: true })));
+  if (prow3.length) out += fold('portion', 'A portion, canteen by canteen', '', small('Food taken out for one portion this week. Yellow: a quarter or more above the other canteens.') + card(table([['Food']].concat(cs.map(function (c) { return [esc(shown(c.name)), 1]; })), prow3, null, { dense: true })));
   /* the last four weeks */
   var wk = [-21, -14, -7, 0].map(function (o) { return eatAddDays(mon, o); }), trows = [];
   cs.forEach(function (c) {
@@ -474,16 +474,16 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
    Cognitive and Learning Disabilities: a short critical path, no content that is not needed, feedback, no data lost, nothing to remember) */
 function outState() {
   var n = OUT.list.length, t = todayStr(), today = OUT.day.d === t ? OUT.day.n : 0;
-  return (today ? '<p class="snap-line"><span><strong class="num">' + today + '</strong> ' + (today === 1 ? 'picture' : 'pictures') + ' today</span></p>' : '') +
+  return (today ? '<p class="snap-line"><span><strong class="num">' + today + '</strong> ' + (today === 1 ? 'photo' : 'photos') + ' today</span></p>' : '') +
     (n ? '<p class="snap-line snap-wait" data-out="' + n + '">' + ic(OUT.busy ? 'sync' : 'wifioff') + '<span><strong class="num">' + n + '</strong> still to send. ' + (n === 1 ? 'It goes' : 'They go') + ' by ' + (n === 1 ? 'itself' : 'themselves') + ' when there is internet.</span></p>'
       : (today ? '<p class="snap-line snap-sent" data-out="0">' + ic('okc') + '<span>All sent</span></p>' : '')) +
-    (OUT.noKeep && n ? banner('warn', 'This phone cannot keep the pictures: leave the app open until they are sent.') : '') +
-    (OUT.lost ? banner('danger', plural(OUT.lost, 'picture was', 'pictures were') + ' not kept by this phone. Take ' + (OUT.lost === 1 ? 'it' : 'them') + ' again.', 'alert', btn('Close', 'data-a="outLostOk"')) : '');
+    (OUT.noKeep && n ? banner('warn', 'This phone cannot keep the photos. Leave the app open until they are sent.') : '') +
+    (OUT.lost ? banner('danger', plural(OUT.lost, 'photo was', 'photos were') + ' not kept by this phone. Take ' + (OUT.lost === 1 ? 'it' : 'them') + ' again.', 'alert', btn('Close', 'data-a="outLostOk"')) : '');
 }
 SCREENS.snap = function () {
   return '<div class="snap">' +
-    '<label class="cyp-btn cyp-btn--primary snap-btn' + (S.snapBusy || S.camOpen ? ' is-busy' : '') + '" for="cam" aria-label="Take a picture of the note">' + ic(S.snapBusy ? 'sync' : 'camera') + '<span>' + (S.snapBusy ? 'Wait…' : (S.camOpen ? 'Opening…' : 'Picture')) + '</span></label>' +
-    (S.snapBusy ? '<p class="snap-st" role="status">Keeping the picture…</p>' : (S.snapThumb ? '<div class="snap-last" role="status" aria-label="Picture kept"><img src="' + S.snapThumb + '" alt="">' + ic('okc') + '</div>' : '')) +
+    '<label class="cyp-btn cyp-btn--primary snap-btn' + (S.snapBusy || S.camOpen ? ' is-busy' : '') + '" for="cam" aria-label="Take a photo of the note">' + ic(S.snapBusy ? 'sync' : 'camera') + '<span>' + (S.snapBusy ? 'Wait…' : (S.camOpen ? 'Opening…' : 'Photo')) + '</span></label>' +
+    (S.snapBusy ? '<p class="snap-st" role="status">Keeping the photo…</p>' : (S.snapThumb ? '<div class="snap-last" role="status" aria-label="Photo kept"><img src="' + S.snapThumb + '" alt="">' + ic('okc') + '</div>' : '')) +
     btn('Write the note by hand', 'data-a="dvHand"', 'block snap-hand', 'pen') +
     snapMarks() +
     '<div class="snap-info" id="snapinfo">' + outState() + '</div>' +
@@ -497,7 +497,7 @@ A.snap = function (el) {
   shrinkPhoto(f, function (url) {
     try { el.value = ''; } catch (e) {}
     S.snapBusy = false;
-    if (!url) { S.notice = 'This picture cannot be opened. Take the picture again.'; errSignal(); return render(); }
+    if (!url) { S.notice = 'This photo cannot be opened. Take the photo again.'; errSignal(); return render(); }
     outAdd(url.split(',')[1], function () { S.snapOk = Date.now(); S.snapThumb = url; okSignal(); render(); });
   });
 };
@@ -506,7 +506,7 @@ function snapMarks() {
   var t = todayStr(), today = OUT.day.d === t ? OUT.day.n : 0, wait = Math.min(OUT.list.length, today), sent = today - wait, h = '';
   if (!today) return '';
   for (var i = 0; i < Math.min(today, 24); i++) h += '<span class="snap-mark ' + (i < sent ? 'is-sent' : 'is-wait') + '">' + ic(i < sent ? 'okc' : 'clock') + '</span>';
-  return '<div class="snap-marks" aria-label="' + today + ' pictures today, ' + sent + ' sent">' + h + '</div>';
+  return '<div class="snap-marks" aria-label="' + today + ' photos today, ' + sent + ' sent">' + h + '</div>';
 }
 /* beta 1.28 (Mauro, 1/12): a sound for "done" and one for "not done", different from the click of a touch, so the result is known
    without reading. Done: two notes going up and a double vibration. Not done: one low note and a long vibration */
@@ -583,7 +583,7 @@ function inboxCard() {
   inboxLoad();
   var n = inboxCount(); if (!n) return '';
   return '<div class="cyp-card cyp-card--stack" data-inbox="' + n + '">' + h3(plural(n, 'photo', 'photos') + ' to check') +
-    '<p>Pictures of delivery notes taken on a phone. Open each one, check the numbers with the picture and save the note.</p>' +
+    '<p>Photos of delivery notes taken on a phone. Open each one, check the numbers with the photo and save the note.</p>' +
     btn(S.inboxOpen ? 'Opening the photo…' : 'Check the next photo', 'data-a="inboxNext"', 'primary block', 'camera') + inboxList() + '</div>';
 }
 var RDWHY = { no_reader: 'the photo reader is not set up', reader_busy: 'the photo reader is busy', reader_key: 'the key of the photo reader is wrong' };
@@ -650,12 +650,12 @@ function inboxOpen(it) {
    the button to take it off the list says so */
 function inboxDropBtn(f) {
   var no = String(f.no || '').trim(), o = no && no !== f.orig ? eatNote(view(), no) : null;
-  return (o ? banner('warn', 'Note ' + esc(no) + ' is already saved (' + esc(centreName(o.centre)) + ', ' + dayName(o.date) + '): this photo is probably a copy.') : '') +
+  return (o ? banner('warn', 'Note ' + esc(no) + ' is already saved (' + esc(centreName(o.centre)) + ', ' + dayName(o.date) + '). This photo is probably a copy.') : '') +
     btn(o ? 'Already saved: take this photo off the list' : 'Not needed (a copy, or not a note): take this photo off the list', 'data-a="inboxDrop"', 'danger');
 }
 A.inboxDrop = function () {
   var f = S.f, rd = S.rd; if (!rd || !rd.inbox || f.rdId !== rd.id) return;
-  openModal(function () { return sheet('dropt', 'Take this photo off the list?', '<p>It stays on Drive, in the folder of the delivery photos. No note is saved from it.</p>',
+  openModal(function () { return sheet('dropt', 'Take this photo off the list?', '<p>It stays on Drive, in the folder of the delivery photos. No note is saved.</p>',
     '<div class="two">' + btn('Keep it', 'data-a="modalClose"') + btn('Yes, take it off', 'data-a="inboxDropDo"', 'danger') + '</div>'); });
 };
 A.inboxDropDo = function () {
@@ -674,12 +674,12 @@ var BEM = {
   'See the photo of the note': 'Moneni icikope ca delivery note',
   'Note number (the red number)': 'Inambala ya delivery note (inambala iyakashika)',
   'Date on the note': 'Ubushiku pa delivery note',
-  'Who is the note for?': 'Ku ncende nshi?',
+  'The note is for': 'Ku ncende nshi?',
   'Centre': 'Incende',
   'Choose': 'Saleni',
   'What is on the note': 'Ifyalembwa pa delivery note',
   'A part for another place': 'Ifyakulya fimo fya ncende imbi',
-  'When the note says, for example, "02 chickens for Chinika House". The quantities above stay the whole note.': 'Ica kumwenako: "02 chickens for Chinika House". Pa muulu lembeni ubwingi bwonse ubwa delivery note.',
+  'For example "02 chickens for Chinika House". The quantities above stay the whole note.': 'Ica kumwenako: "02 chickens for Chinika House". Pa muulu lembeni ubwingi bwonse ubwa delivery note.',
   'Place': 'Incende',
   'Food of the part': 'Ifyakulya',
   'Quantity of the part': 'Ubwingi',
@@ -690,8 +690,8 @@ var BEM = {
   'Save the note': 'Sungeni delivery note',
   'Remove this note': 'Fumyapo delivery note',
   'Press again to remove note ': 'Tinikeni nakabili ukufumyapo note ',
-  'Write the note number: the red number on the note.': 'Lembeni inambala ya delivery note: inambala iyakashika.',
-  'Check the date: it cannot be after today.': 'Moneni ubushiku: bufwile ukuba lelo nangu kale.',
+  'Write the red number of the note.': 'Lembeni inambala ya delivery note: inambala iyakashika.',
+  'The date cannot be after today.': 'Moneni ubushiku: bufwile ukuba lelo nangu kale.',
   'Choose who the note is for.': 'Saleni incende.',
   'Write at least one quantity.': 'Lembeni ubwingi bwa cakulya cimo.',
   'Press Save again to replace it.': 'Tinikeni Sungeni nakabili.',
@@ -716,7 +716,7 @@ A.photo = function (el) {
   S.dv = { step: 'reading' }; render();
   shrinkPhoto(f, function (url) {
     try { el.value = ''; } catch (e) {}
-    if (!url) return dvError('Not read', 'This picture cannot be opened. Take the picture again.', false);
+    if (!url) return dvError('Not read', 'This photo cannot be opened. Take the photo again.', false);
     var rd = S.rd = { img: url, data: url.split(',')[1], state: navigator.onLine ? 'reading' : 'offline', t0: Date.now(), id: uid(), i: 0, saved: [] };
     S.dv = { step: 'start' }; S.dvBack = null; S.notePre = null; S.noteNo = ''; go('note'); S.f.rdId = rd.id; render(); rdRead(rd);
   });
@@ -778,17 +778,17 @@ function rdFill(f, r) {
 function rdBox(f) {
   var rd = S.rd; if (!rd || f.rdId !== rd.id) return '';
   var nl = rd.inbox ? inboxLeft().length : 0;
-  var img = '<img class="photo rdimg' + (rd.inbox ? ' rdbig' : '') + '" src="' + rd.img + '" alt="The photo of the delivery note">' + (rd.inbox && rd.at ? small('Picture taken on ' + dayName(eatToday(rd.at)) + '.') : '') +
+  var img = '<img class="photo rdimg' + (rd.inbox ? ' rdbig' : '') + '" src="' + rd.img + '" alt="The photo of the delivery note">' + (rd.inbox && rd.at ? small('Photo taken on ' + dayName(eatToday(rd.at)) + '.') : '') +
     (rd.inbox && nl > 1 ? '<div class="inboxnav">' + btn('Previous', 'data-a="inboxStep" data-d="-1"' + (S.inboxOpen ? ' disabled' : '')) +
       '<span class="small num">' + (S.inboxOpen ? 'Opening…' : 'Photo ' + (inboxAt() + 1) + ' of ' + nl) + '</span>' +
       btn('Next', 'data-a="inboxStep" data-d="1"' + (S.inboxOpen ? ' disabled' : '')) + '</div>' : '');
   if (rd.state === 'reading') return img + '<p role="status" class="small">Reading the photo… <strong class="num" id="rdsec">' + Math.round((Date.now() - rd.t0) / 1000) + '</strong> s. You can write the note meanwhile.</p>';
-  if (rd.state === 'offline') return img + banner('warn', 'No internet: write the note by hand. The photo is not sent.');
-  if (rd.state === 'failed') return img + banner('warn', 'The photo could not be read (' + esc(rd.why) + '). Write the note here' + (rd.photo ? ': the photo is kept with it.' : '.'));
-  return img + banner('warn', (rd.inbox ? 'Filled in from the photo: check every number with the picture.' : 'Filled in from the photo: check every number with the paper.') + readerWeak() + ((rd.cut || []).length ? ' The photo also shows note ' + rd.cut.map(esc).join(', ') + ', cut at the edge: it is left out. Save it from its own photo.' : '') + (rd.reads.length > rd.i + 1 ? ' The photo has ' + rd.reads.length + ' notes: the next one opens after you save this one.' : ''));
+  if (rd.state === 'offline') return img + banner('warn', 'No internet. Write the note by hand. The photo is not sent.');
+  if (rd.state === 'failed') return img + banner('warn', 'The photo could not be read (' + esc(rd.why) + '). Write the note here' + (rd.photo ? '. The photo stays with it.' : '.'));
+  return img + banner('warn', (rd.inbox ? 'Filled in from the photo. Check every number with the photo.' : 'Filled in from the photo. Check every number with the paper.') + readerWeak() + ((rd.cut || []).length ? ' Note ' + rd.cut.map(esc).join(', ') + ' is cut at the edge of the photo and is left out. Save it from its own photo.' : '') + (rd.reads.length > rd.i + 1 ? ' The photo has ' + rd.reads.length + ' notes. The next one opens after you save this one.' : ''));
 }
 A.dvRetry = function () { if (S.dv && S.dv.data) dvRead(); };
-A.say = function () { try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance('The picture says: ' + S.dv.sentence + ' Is this correct?'); u.lang = 'en-GB'; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) {} };
+A.say = function () { try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance('The photo says: ' + S.dv.sentence + ' Is this correct?'); u.lang = 'en-GB'; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) {} };
 /* by hand: an empty note, or the note the picture gave, to correct. Tapping a note saved today opens it */
 A.dvHand = function () {
   var v = S.dv, r = v && v.step === 'check' ? v.reads[v.i] : null;
@@ -838,30 +838,30 @@ A.planPhoto = function (el) {
   S.pl = { step: 'reading' }; render();
   shrinkPhoto(f, function (url) {
     try { el.value = ''; } catch (e) {}
-    if (!url) { S.pl = { step: 'error', msg: 'This picture cannot be opened. Take the picture again.' }; return render(); }
+    if (!url) { S.pl = { step: 'error', msg: 'This photo cannot be opened. Take the photo again.' }; return render(); }
     S.pl = { step: 'reading', img: url, t0: Date.now() }; render(); plRead(url.split(',')[1]);
   });
 };
 function plRead(data) {
   var img = S.pl.img;
   function fail(msg) { S.pl = { step: 'error', msg: msg, img: img }; render(); }
-  if (!navigator.onLine) return fail('The picture is read on the internet. Try again when there is internet, or write the menu of the week here.');
+  if (!navigator.onLine) return fail('The photo is read on the internet. Try again with internet, or write the menu of the week here.');
   clearInterval(S.dvTick); S.dvTick = setInterval(function () { var el = document.getElementById('rsec'); if (el && S.pl && S.pl.t0) el.textContent = Math.round((Date.now() - S.pl.t0) / 1000); else clearInterval(S.dvTick); }, 1000);
   post({ action: 'read', kind: 'plan', mode: S.sess.mode, cred: S.sess.cred, image: data }, 90000).then(function (res) {
     if (!res || !res.ok) {
       var e = res && res.error; S.f.plPhoto = res && res.photo || S.f.plPhoto;
       if (e === 'pin') return signOut('The PIN has changed. Sign in again.');
-      return fail(e === 'no_reader' || e === 'reader_key' ? 'The photo reader is not set up. Write the menu of the week here, or tell the office.' : (e === 'reader_busy' ? 'The photo reader is busy. Wait one minute and try again, or write the menu of the week here.' : 'The picture could not be read. Take it again, flat, with the whole paper, or write the menu of the week here.') + (res && res.detail ? ' (' + String(res.detail).slice(0, 80) + ')' : ''));
+      return fail(e === 'no_reader' || e === 'reader_key' ? 'The photo reader is not set up. Write the menu of the week here, or tell the office.' : (e === 'reader_busy' ? 'The photo reader is busy. Wait one minute and try again, or write the menu of the week here.' : 'The photo could not be read. Take it again, flat, with the whole paper, or write the menu of the week here.') + (res && res.detail ? ' (' + String(res.detail).slice(0, 80) + ')' : ''));
     }
     var r = res.plan || {};
-    if (!r.clear) return fail('No menu of the week could be read in the picture. Take it again, flat, with the whole paper, or write the menu of the week here.');
+    if (!r.clear) return fail('No menu of the week in the photo. Take it again, flat, with the whole paper, or write the menu of the week here.');
     var mon = eatMonday(todayStr());
     if (S.sess.mode !== 'entry' && r.centre) S.f.plc = r.centre;
     if (r.week && r.week >= eatAddDays(mon, -7) && r.week <= eatAddDays(mon, 7)) S.f.plw = r.week;
     var c = plCentre(), old = c ? eatGet(view(), 'plan', c, S.f.plw, '') : null;
     plFill(r); S.f.plPhoto = res.photo || ''; S.f.plOld = !!old;
     S.pl = { step: 'form', read: true, img: img }; render();
-  }).catch(function (err) { fail(String(err && err.message) === 'timeout' ? 'The photo reader took too long. Try again, or write the menu of the week here.' : 'The picture could not be sent. Try again, or write the menu of the week here.'); });
+  }).catch(function (err) { fail(String(err && err.message) === 'timeout' ? 'The photo reader took too long. Try again, or write the menu of the week here.' : 'The photo could not be sent. Try again, or write the menu of the week here.'); });
 }
 A.hideNotice = function () { S.notice = ''; render(); };
 function openWithLink(text) {
@@ -885,7 +885,7 @@ A.setupSave = function () {
   post({ action: 'setup', entry: { salt: es, cred: credOf(es, f.p1) }, admin: { salt: as, cred: credOf(as, f.p3) } }).then(function (res) {
     S.busy = false;
     if (!res || !res.ok) { S.msg = res && res.error === 'not_empty' ? 'The PINs are already set.' : 'Not saved. Try again.'; return render(); }
-    return hello().then(function () { S.f = {}; S.msg = ''; S.good = 'PINs saved. Now sign in with the overview PIN and add the names.'; S.scr = 'signin'; render(); });
+    return hello().then(function () { S.f = {}; S.msg = ''; S.good = 'PINs saved. Sign in with the overview PIN and add the names.'; S.scr = 'signin'; render(); });
   }).catch(function () { S.busy = false; S.msg = 'No internet. The first use needs internet.'; render(); });
 };
 A.mode = function (el) { S.pinMode = el.getAttribute('data-m'); S.pin = ''; S.msg = ''; S.scr = 'pin'; render(); };
@@ -1000,11 +1000,11 @@ A.saveMenu = function () {
     var x = f.meals[m];
     if (m === 'Breakfast') {
       var other = x.isOther ? (x.other || '').trim() : '';
-      if (x.isOther && !other) { S.notice = 'Breakfast: write what it is, or choose porridge.'; return render(); }
+      if (x.isOther && !other) { S.notice = 'Write what the breakfast is, or choose porridge.'; return render(); }
       ms[m] = { mm: !!x.mm, other: other };
     } else {
       var oth = x.isOther ? (x.other || '').trim() : '';
-      if (x.isOther && !oth) { S.notice = (sameDinner(f.meals) && m === 'Lunch' ? 'Lunch and dinner' : m) + ': write what Other is, or untick it.'; return render(); }
+      if (x.isOther && !oth) { S.notice = (sameDinner(f.meals) && m === 'Lunch' ? 'Lunch and dinner' : m) + '. Write what Other is, or untick it.'; return render(); }
       ms[m] = { mm: !!x.mm, relish: x.relish.slice(), veg: (x.veg || '').trim() }; if (oth) ms[m].other = oth;
     }
   }
@@ -1095,7 +1095,7 @@ A.noteOpen = function (el) { S.noteNo = el.getAttribute('data-no'); go('note'); 
 A.partAdd = function () {
   var db = view(), f = S.f, to = (document.getElementById('pto') || {}).value, id = (document.getElementById('pit') || {}).value, n = eatNum((document.getElementById('pqt') || {}).value), it = eatItem(db, id), have = eatNum(f.q[id]) || 0;
   if (!to || !it || !n) { S.notice = 'Choose the place and the food, and write the quantity of the part.'; return render(); }
-  if (n > have) { S.notice = 'The note has ' + fmt(have) + ' ' + it.unit + ' of ' + it.name.toLowerCase() + ': the part cannot be more.'; return render(); }
+  if (n > have) { S.notice = 'The note has ' + fmt(have) + ' ' + it.unit + ' of ' + it.name.toLowerCase() + '. The part cannot be more.'; return render(); }
   var q = {}; q[id] = n; f.parts = (f.parts || []).concat([{ to: to, name: (eatCentre(db, to) || {}).name || to, q: q }]); f.pto = ''; f.pit = ''; f.pqt = ''; f.pqtGuess = null; S.notice = ''; S.keepScroll = true; render();
 };
 A.partPick = function () {
@@ -1108,8 +1108,8 @@ A.noteCentreSel = function (el) { S.f.centre = el.value; S.f.centreDef = ''; S.k
 A.noteSave = function () {
   var f = S.f, db = view(), no = eatNoteNo(f.no), q = {}, any = false, dl = S.sess.mode === 'delivery';
   function bad(m) { S.notice = m; if (dl) errSignal(); return render(); }
-  if (!no) return bad(L('Write the note number: the red number on the note.'));
-  if (!eatIsDate(f.date) || f.date > todayStr()) return bad(L('Check the date: it cannot be after today.'));
+  if (!no) return bad(L('Write the red number of the note.'));
+  if (!eatIsDate(f.date) || f.date > todayStr()) return bad(L('The date cannot be after today.'));
   if (!eatCentre(db, f.centre)) return bad(L('Choose who the note is for.'));
   for (var k in f.q) { var n = eatNum(f.q[k]); if (n != null && n > 0) { q[k] = n; any = true; } }
   if (!any) return bad(L('Write at least one quantity.'));
@@ -1138,7 +1138,7 @@ A.noteSave = function () {
 /* beta 1.47 (Mauro, 7/12: "mi riporta in alto e devo tornare giù e premere una seconda volta: dovrebbe uscire un prompt"): a sheet asks */
 A.noteOff = function () {
   var no = S.f.orig; openModal(function () {
-    return sheet('offt', L('Remove note ') + esc(no) + '?', '<p>' + L('The note leaves the app, with its quantities. The paper note does not change.') + '</p>',
+    return sheet('offt', L('Remove note ') + esc(no) + '?', '<p>' + L('The note and its quantities leave the app. The paper note does not change.') + '</p>',
       '<div class="two">' + btn(L('Keep it'), 'data-a="modalClose"') + btn(L('Yes, remove it'), 'data-a="noteOffDo"', 'danger') + '</div>'); });
 };
 A.noteOffDo = function () {

@@ -6,7 +6,7 @@ function placesCard(db) {
 }
 function readerCard() {
   return card('<p>' + (S.reader ? tag('ok', 'On') + ' The photos of the delivery notes are read by ' + esc(S.readerWho || 'the photo reader') + '.' : tag('warn', 'Not set') + ' Without it, the deliveries person cannot save the photos.') + '</p>' +
-    small('A Claude key (console.anthropic.com, API keys; it starts with sk-ant-) or a Gemini key (aistudio.google.com, Get API key). With both, Claude reads and Gemini reads when Claude is busy. The key goes only to the Google script.') +
+    small('A Claude key (console.anthropic.com, API keys, starts with sk-ant-) or a Gemini key (aistudio.google.com, Get API key). With both, Gemini reads when Claude is busy. The key goes only to the Google script.') +
     field(S.reader ? 'New key' : 'Key', 'rk', '<input id="rk" class="cyp-input" type="password" autocomplete="off" data-f="rk" value="' + esc(S.f.rk || '') + '">') +
     btn('Save the key', 'data-a="readerKey"', 'primary'));
 }
@@ -30,14 +30,14 @@ A.saveStaff = function () { var v = eatNum(S.f.staffN); if (v == null || v < 0 |
 A.cdinleft = function (el) { var c = eatCentre(view(), el.getAttribute('data-id')); queue({ kind: 'centre_dinleft', cid: c.id, on: !eatDinLeft(view(), c.id) }); S.keepScroll = true; render(); };
 A.switchAsk = function () { peopleFlush(); signOut(''); };
 A.undoAsk = function () { openModal(undoModal); };
-A.undoDo = function () { queue({ kind: 'day_undo', centre: S.sess.centre, date: S.date, byName: myName() || '', at: nowIso() }); closeModal(); S.good = 'The data of today at ' + centreName(S.sess.centre) + ' was taken out. It can be written again.'; S.keepScroll = true; render(); };
+A.undoDo = function () { queue({ kind: 'day_undo', centre: S.sess.centre, date: S.date, byName: myName() || '', at: nowIso() }); closeModal(); S.good = 'The data of today at ' + centreName(S.sess.centre) + ' was taken out. You can write it again.'; S.keepScroll = true; render(); };
 A.absentAsk = function () { openModal(absentModal); };
 A.absentDo = function () { saveEntry('dskip', '', { on: true, absent: true }); closeModal(); S.keepScroll = false; render(); };
 function undoModal() {
-  return sheet('undot', 'Undo the data of today?', '<p class="body-strong">' + esc(centreName(S.sess.centre)) + ', ' + dayName(S.date) + '</p><p>Portions, kitchen staff, menu, quantities and leftovers written today leave the app. The menu of the week and the stock in the fridge stay. Then the day can be written again.</p>', btn('Yes, undo', 'data-a="undoDo"', 'danger block'));
+  return sheet('undot', 'Undo the data of today?', '<p class="body-strong">' + esc(centreName(S.sess.centre)) + ', ' + dayName(S.date) + '</p><p>Portions, kitchen staff, menu, quantities and leftovers of today leave the app. The menu of the week and the stock in the fridge stay. You can write the day again.</p>', btn('Yes, undo', 'data-a="undoDo"', 'danger block'));
 }
 function absentModal() {
-  return sheet('abst', 'Nobody at the centre?', '<p class="body-strong">' + esc(centreName(S.sess.centre)) + ', ' + dayName(S.date) + '</p><p>The day will have no data. It does not count as zero in the overview. It can be undone.</p>', btn('Yes, nobody was there', 'data-a="absentDo"', 'danger block'));
+  return sheet('abst', 'Nobody at the centre?', '<p class="body-strong">' + esc(centreName(S.sess.centre)) + ', ' + dayName(S.date) + '</p><p>The day has no data and does not count as zero in the overview. You can undo it.</p>', btn('Yes, nobody was there', 'data-a="absentDo"', 'danger block'));
 }
 /* the count of the fridge on the same day of the week as the last count (Daniela, 26/11) */
 function sameDay(db, c, mon, dflt) {

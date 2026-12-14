@@ -13,19 +13,19 @@ SCREENS.deliver = function () {
   if (v.step === 'reading') return title('Reading the note…') + photo + '<p role="status">It takes 10 to 20 seconds. <strong class="num" id="rsec">' + (v.t0 ? Math.round((Date.now() - v.t0) / 1000) : 0) + '</strong> s</p>';
   if (v.step === 'check') {
     var r = v.reads[v.i], other = eatNote(db, r.no);
-    return title('Is this correct?') + (v.reads.length > 1 ? '<p>' + tag('', 'Note ' + (v.i + 1) + ' of ' + v.reads.length + ' in the picture') + '</p>' : '') + photo +
-      card(small('The picture says:') + '<p class="heading-2" id="said">' + esc(v.sentence) + '</p>' +
+    return title('Is this correct?') + (v.reads.length > 1 ? '<p>' + tag('', 'Note ' + (v.i + 1) + ' of ' + v.reads.length + ' in the photo') + '</p>' : '') + photo +
+      card(small('The photo says:') + '<p class="heading-2" id="said">' + esc(v.sentence) + '</p>' +
       (other ? banner('warn', 'Note ' + esc(r.no) + ' is already saved (' + esc(centreName(other.centre)) + '). Yes replaces it.') : '') +
       ('speechSynthesis' in window ? btn('Listen', 'data-a="say"', '', 'sound') : '')) +
       btn('Yes, it is correct', 'data-a="dvYes"', 'primary block', 'check') +
-      camButton('No, take the picture again', false, 'No, correct it by hand');
+      camButton('No, take the photo again', false, 'No, correct it by hand');
   }
   if (v.step === 'saved') return banner('ok', 'Saved: delivery note' + (v.nos.length > 1 ? 's ' + esc(v.nos.join(' and ')) : ' ' + esc(v.nos[0])) + '. Thank you.') +
-    (v.unclear ? banner('warn', (v.unclear === 1 ? 'One more note in the picture could not be read' : v.unclear + ' more notes could not be read') + ': take a picture of it alone.') : '') +
-    inboxCard() + camButton('Take a picture of the next delivery note', true) + today;
+    (v.unclear ? banner('warn', (v.unclear === 1 ? 'One more note in the photo could not be read' : v.unclear + ' more notes could not be read') + '. Take a photo of it alone.') : '') +
+    inboxCard() + camButton('Take a photo of the next delivery note', true) + today;
   if (v.step === 'error') return title(esc(v.title)) + photo + banner('danger', esc(v.msg), 'alert') +
-    (v.retry ? btn('Try again', 'data-a="dvRetry"', 'primary block') : '') + camButton('Take the picture again', !v.retry) + today;
-  return title('Delivery notes') + '<p>Take a picture of each delivery note, flat, with the whole note in the picture. Or write the note by hand.</p>' + camButton('Take a picture of the delivery note', true) + inboxCard() + (OUT.list.length ? '<div class="snap-info">' + outState() + '</div>' : '') + today;
+    (v.retry ? btn('Try again', 'data-a="dvRetry"', 'primary block') : '') + camButton('Take the photo again', !v.retry) + today;
+  return title('Delivery notes') + '<p>Take a photo of each delivery note, flat and whole. Or write the note by hand.</p>' + camButton('Take a photo of the delivery note', true) + inboxCard() + (OUT.list.length ? '<div class="snap-info">' + outState() + '</div>' : '') + today;
 };
 /* ===== the plan of the week (beta 1.3): the paper each kitchen writes for the week, with the people of each meal, the other places it cooks for,
    and the food of each day. Every number changes from week to week. A photo read by the photo reader fills the form; the form can also be written by hand.
@@ -138,15 +138,15 @@ SCREENS.plan = function () {
   if (v.step === 'reading') return title('Reading the menu of the week…') + photo + '<p role="status">It takes 10 to 30 seconds. <strong class="num" id="rsec">' + (v.t0 ? Math.round((Date.now() - v.t0) / 1000) : 0) + '</strong> s</p>';
   if (v.step === 'saved') return banner('ok', 'Saved: the menu of ' + esc(centreName(v.c)) + ', week of ' + dmy(v.w) + '. Thank you.') + btn('Write or correct a menu of the week', 'data-a="plAgain"', 'primary block', 'pen');
   var dl = S.sess.mode !== 'entry';
-  var head = (!dl && S.plFrom ? backBtn(S.plFrom, S.plFrom === 'people' ? 'People' : 'Weekly') : '') + title('Menu of the week') + '<p>The paper the kitchen writes for the week: the people for each meal, the other places it cooks for, and the food of each day. Take a picture of it, or write it here.</p>' +
+  var head = (!dl && S.plFrom ? backBtn(S.plFrom, S.plFrom === 'people' ? 'People' : 'Weekly') : '') + title('Menu of the week') + '<p>The paper the kitchen writes for the week: people at each meal, other places, food of each day. Take a photo of it, or write it here.</p>' +
     (v.step === 'error' ? banner('danger', esc(v.msg), 'alert') : '') +
-    '<label class="cyp-btn cyp-btn--primary cyp-btn--block cam" for="cam">' + ic('camera') + 'Take a picture of the menu of the week</label><label class="cyp-btn cyp-btn--block" for="gal">' + ic('gallery') + 'Choose a photo from the gallery</label>' + photo +
+    '<label class="cyp-btn cyp-btn--primary cyp-btn--block cam" for="cam">' + ic('camera') + 'Take a photo of the menu of the week</label><label class="cyp-btn cyp-btn--block" for="gal">' + ic('gallery') + 'Choose a photo from the gallery</label>' + photo +
     (v.read ? banner('warn', 'Read from the photo. Check every number with the paper, then save.') : '');
   var pick = (dl ? selectField('Kitchen', 'plc', [['', 'Choose the kitchen']].concat(canteens(db).map(function (x) { return [x.id, shown(x.name)]; })), c, 'plCentre') : '<p class="body-strong">' + esc(centreName(c)) + '</p>') +
     choice('Week', [{ l: 'This week, ' + dmy(mon), on: S.f.plw === mon, at: 'data-a="plWeek" value="' + mon + '"' }, { l: 'Next week, ' + dmy(next), on: S.f.plw === next, at: 'data-a="plWeek" value="' + next + '"' }].concat(S.f.plw !== mon && S.f.plw !== next ? [{ l: 'Week of ' + dmy(S.f.plw), on: true, at: 'data-a="plWeek" value="' + S.f.plw + '"' }] : []), { name: 'plw' });
   if (!c) return head + pick;
   return head + pick + (S.f.plOld ? banner('', 'The menu of this week is saved. Saving again replaces it.') : '') +
-    (S.f.plCopied && !v.read ? banner('', 'Filled in from the menu of the week of ' + dmy(S.f.plCopied) + '. Change only what is different: the quantities follow the people.') : '') +
+    (S.f.plCopied && !v.read ? banner('', 'Filled in from the menu of the week of ' + dmy(S.f.plCopied) + '. Change only what is different. The quantities follow the people.') : '') +
     [0, 1, 2, 3, 4, 5, 6].map(function (w) { return plDay(db, c, w); }).join('') +
     '<datalist id="plplaces">' + places(db).filter(function (x) { return x.id !== c; }).map(function (x) { return '<option value="' + esc(shown(x.name)) + '">'; }).join('') + '</datalist>' +
     field('Remark', 'plr', plInput('plr', S.f.plr, 'Remark', true)) +
@@ -155,7 +155,7 @@ SCREENS.plan = function () {
 function dvError(title, msg, retry) { S.dv = { step: 'error', title: title, msg: msg, retry: !!retry, img: S.dv && S.dv.img, data: S.dv && S.dv.data }; errSignal(); render(); }
 function dvRead() {
   var v = S.dv;
-  if (!navigator.onLine) return dvError('No internet', 'The picture is read on the internet. Try again when there is internet.', true);
+  if (!navigator.onLine) return dvError('No internet', 'The photo is read on the internet. Try again with internet.', true);
   S.dv.step = 'reading'; S.dv.t0 = Date.now(); render();
   clearInterval(S.dvTick); S.dvTick = setInterval(function () { var el = document.getElementById('rsec'); if (el && S.dv && S.dv.t0) el.textContent = Math.round((Date.now() - S.dv.t0) / 1000); else clearInterval(S.dvTick); }, 1000);
   post({ action: 'read', mode: S.sess.mode, cred: S.sess.cred, image: v.data }, 45000).then(function (res) {
@@ -165,8 +165,8 @@ function dvRead() {
       if (e === 'no_reader') return dvError('Not ready', 'The photo reader is not set up yet. Tell the office.', false);
       if (e === 'pin') return signOut('The deliveries PIN has changed. Sign in again.');
       if (e === 'reader_busy') return dvError('Busy', 'The photo reader is busy. Wait one minute and try again.', true);
-      if (e === 'reader_key') return dvError('Not ready', 'The photo reader does not work: its key is wrong. Tell the office.', false);
-      return dvError('Not read', 'The picture could not be read. Try again.', true);
+      if (e === 'reader_key') return dvError('Not ready', 'The photo reader does not work. Its key is wrong. Tell the office.', false);
+      return dvError('Not read', 'The photo could not be read. Try again.', true);
     }
     /* one photo can hold two notes (the booklet open): each readable note is checked on its own */
     var all = res.reads || [res.read || {}], ok = [], first = all[0] || {};
@@ -177,10 +177,10 @@ function dvRead() {
     if (!ok.length) {
       var hq = false; for (var k2 in (first.q || {})) hq = true;
       var miss = all.length ? [!first.no ? 'the number' : '', !first.centre ? 'the place' : '', !hq ? 'the quantities' : ''].filter(Boolean) : [];
-      return dvError('Not clear', (all.length ? 'The picture is not clear' + (miss.length ? ': ' + listWords(miss) + ' cannot be read' : '') : 'No delivery note in the picture') + '. Take the picture again, flat, with the whole note.', false);
+      return dvError('Not clear', (all.length ? 'The photo is not clear' + (miss.length ? ': ' + listWords(miss) + ' cannot be read' : '') : 'No delivery note in the photo') + '. Take the photo again, flat and whole.', false);
     }
     S.dv = { step: 'check', img: v.img, data: v.data, reads: ok, i: 0, unclear: all.length - ok.length, saved: [], photo: res.photo, sentence: readSentence(db, ok[0]) }; render();
-  }).catch(function (e) { if (e && e.message === 'timeout') return dvError('Too slow', 'The reading took more than 45 seconds. Try again.', true); dvError('No internet', 'The picture is read on the internet. Try again when there is internet.', true); });
+  }).catch(function (e) { if (e && e.message === 'timeout') return dvError('Too slow', 'The reading took more than 45 seconds. Try again.', true); dvError('No internet', 'The photo is read on the internet. Try again with internet.', true); });
 }
 
 /* ---------- overview ---------- */
