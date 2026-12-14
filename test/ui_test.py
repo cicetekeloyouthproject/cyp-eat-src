@@ -706,8 +706,9 @@ with sync_playwright() as pw:
     import openpyxl, re
     wb = openpyxl.load_workbook('/tmp/eat_export.xlsx'); assert wb.sheetnames[:5] == ['Charts', 'Analysis', 'People', 'Portions a day', 'Menu'], wb.sheetnames   # beta 1.51: the charts first, then the analysis
     import zipfile; zn = zipfile.ZipFile('/tmp/eat_export.xlsx').namelist(); chs = [n for n in zn if n.startswith('xl/charts/chart')]
-    ct = [[c.value for c in r] for r in wb['Charts'].iter_rows()]; assert 'Meals a day, by day of the week' in [r[0] for r in ct] and len(chs) >= 2 and 'xl/drawings/drawing1.xml' in zn, (chs, [r[0] for r in ct][:12])
+    ct = [[c.value for c in r] for r in wb['Charts'].iter_rows()]; assert 'Meals a day, by day of the week: school days' in [r[0] for r in ct] and len(chs) >= 2 and 'xl/drawings/drawing1.xml' in zn, (chs, [r[0] for r in ct][:12])
     an = [[c.value for c in r] for r in wb['Analysis'].iter_rows()]; assert an[0] == ['Canteen', 'Measure', 'Value', 'Unit', 'Detail'] and any(r[1] == 'Meals a day, mean' for r in an[1:]), an[:6]
+    assert any(r[1] == 'Left at the end of the day, school days' for r in an[1:]) and not any(str(r[1]).endswith(' in the holidays') for r in an[1:]), [r[1] for r in an][:40]   # beta 1.57: school days and holidays apart; no holiday counted in the test data
     pr = [r for r in wb['People'].iter_rows(min_row=2, values_only=True)]
     assert set(r[3] for r in pr) <= {'Lunch', 'Dinner'} and all(r[9] in (None, '') or re.fullmatch(r'\d\d:\d\d', str(r[9])) for r in pr), pr[:6]
     mh = [c.value for c in wb['Menu'][1]]; assert mh[3:9] == ['Lunch', 'Dinner', 'Nshima', 'Protein 1', 'Protein 2', 'Head cook'] and 'Chicken pieces' in mh and 'Portions counted during the day' in mh, mh

@@ -928,6 +928,12 @@ console.log('core tests 1.23: all passed');
   assert.deepEqual(C.eatGet(db, 'dnote', 'LUI', '2026-12-14', '').data, { t: 'One more chicken on Friday', ask: true, ans: true });
   assert.ok(ent('dnote', 'LUI', '2026-12-14', '', { t: 'Gas finished', ans: true }).ok); assert.deepEqual(C.eatGet(db, 'dnote', 'LUI', '2026-12-14', '').data, { t: 'Gas finished' });
   assert.ok(ent('dnote', 'LUI', '2026-12-14', '', { t: '  ', ask: true }).ok); assert.deepEqual(C.eatGet(db, 'dnote', 'LUI', '2026-12-14', '').data, { t: '' });
+  // beta 1.57: all the weeks, the school days and the holidays apart. Luigi here: two holiday days counted (20 and 24), no school day
+  const ov = C.eatOverall(db, 'LUI', '2026-12-14');
+  assert.equal(ov.meals.n, 0); assert.equal(ov.meals.hol.n, 2); assert.equal(ov.meals.hol.mean, 22); assert.equal(ov.meals.hol.min, 20); assert.equal(ov.meals.hol.max, 24); assert.equal(ov.meals.hol.maxDay, '2026-12-10');
+  assert.equal(ov.meals.hol.wd[2].mean, 20); assert.equal(ov.meals.hol.wd[4].n, 1); assert.deepEqual(ov.leftBy, { sch: { days: 0, cooked: 0, left: 0, unacc: 0, list: [] }, hol: { days: 0, cooked: 0, left: 0, unacc: 0, list: [] } }); assert.deepEqual(ov.foodBy, { sch: null, hol: null });
   db = keep; now = keepNow;
 }
+// beta 1.57: the days of the first tests are school days (November): nothing in the holidays, the leftovers all on the school side
+{ const o2 = C.eatOverall(db, 'MIN', '2026-11-23'); assert.equal(o2.meals.hol.n, 0); assert.deepEqual(o2.meals.hol.wd, []); assert.deepEqual(o2.leftBy.sch, { days: o2.left.days, cooked: o2.left.cooked, left: o2.left.left, unacc: o2.left.unacc, list: o2.left.list }); assert.deepEqual(o2.foodBy.sch ? o2.foodBy.sch.store : null, o2.store); if (o2.store) assert.deepEqual(o2.foodBy.sch.food, o2.food); assert.equal(o2.foodBy.hol, null); assert.equal(o2.leftBy.hol.days, 0); }
 console.log('core tests 1.56: all passed');

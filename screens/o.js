@@ -145,22 +145,27 @@ function verdictTag(a) { var v = VERDICT[a.verdict] || VERDICT.none; return tag(
 /* beta 1.50 (Mauro, 8/12: "una visione più generale: come le canteen gestiscono gli avanzi, media di pasti al giorno e picchi, percentuale di
    utilizzo del cibo ordinato (tracciabilità)"): each canteen since its first day, all the weeks together (eatOverall) */
 function generalCard(db, cs, t) {
-  var WDL = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], big = function (v) { return '<strong class="num ovbig">' + v + '</strong>'; };
+  /* beta 1.57 (Mauro, 14/12: "dividiamolo in due colonne Holidays | school days"): the same numbers for the school days and for the holidays,
+     side by side; the column of today says Now. The food traced runs from the first fridge count to the last, so it stays one number */
+  var WDL = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], big = function (v) { return '<strong class="num ovbig">' + v + '</strong>'; }, holNow = !!eatHoliday(t);
+  function wdTags(m) { var out = m.wd.map(function (x, i) { if (!x) return ''; var r = x.mean / m.mean; return r >= 1.25 || r <= 0.75 ? tag('warn', WDL[i] + ' ' + nf(Math.round(x.mean))) : ''; }).join(' '); return out.replace(/\s+/g, '') ? out : 'No day stands out'; }
+  function col(m, l) {
+    if (!m.n) return ['<span class="muted">No day counted</span>', '', '', '', '', ''];
+    return [big(nf(Math.round(m.mean))), plural(m.n, 'day', 'days'), m.n > 1 ? nf(m.min) + ' to ' + nf(m.max) : '–', m.n > 2 ? wdTags(m) : '–',
+      l.days ? Math.round(100 * l.left / l.cooked) + '%' : '–', l.days ? (Math.round(1000 * l.unacc / l.cooked) / 10) + '%' : '–'];
+  }
+  var LAB = ['Meals a day', 'Days counted', 'Fewest and most', 'Days far from the mean', 'Left over', 'Not accounted'];
   return cs.map(function (c) {
-    var o = eatOverall(db, c.id, t), m = o.meals, l = o.left, rows = '';
-    if (m.n) {
-      rows += row('', 'Meals a day', plural(m.n, 'counted day', 'counted days') + ' · from ' + nf(m.min) + ' (' + WDL[eatWeekday(m.minDay)] + ' ' + dmy(m.minDay).slice(0, 5) + ') to ' + nf(m.max) + ' (' + WDL[eatWeekday(m.maxDay)] + ' ' + dmy(m.maxDay).slice(0, 5) + ')', big(nf(Math.round(m.mean))),
-        m.wd.map(function (x, i) { if (!x) return ''; var r = x.mean / m.mean, v = WDL[i] + ' ' + nf(Math.round(x.mean)); return r >= 1.25 || r <= 0.75 ? tag('warn', v) : tag('', v); }).join(' '));
-    } else rows += row('', 'Meals a day', 'No day counted yet', '');
-    rows += l.days ? row('', 'Leftovers', 'of ' + nf(l.cooked) + ' portions cooked, on ' + plural(l.days, 'day', 'days') + ' · not accounted ' + Math.round(100 * l.unacc / l.cooked) + '%', big(Math.round(100 * l.left / l.cooked) + '%')) : row('', 'Leftovers', 'Not written yet', '');
-    if (o.store) {
-      db.items.forEach(function (it) { var f = o.food[it.id]; if (!f || !f.total || f.pct == null) return;
-        var rest = Math.round((f.gap - f.maybe) * 100) / 100;
-        rows += row('', esc(it.name) + ' traced', (f.pctMaybe > f.pct ? '+' + (f.pctMaybe - f.pct) + '% maybe on the days not written' : 'of ' + qtyUnit(Math.round(f.total * 100) / 100, it.unit)) + (f.pctMaybe < 90 && rest > 0 ? ' · ' + qtyUnit(rest, it.unit) + ' not traced' : ''), f.pctMaybe < 90 ? tag('warn', f.pct + '%') : big(f.pct + '%')); });
-      rows += '<p class="small muted">Food traced, ' + dayName(o.store.startDate) + ' to ' + dayName(o.store.endDate) + ': taken out (written) + left in the fridge, out of the stock at the start + delivered.' + (o.store.noFood.length ? ' Days without the food written: ' + o.store.noFood.map(function (d) { return WDL[eatWeekday(d)] + ' ' + dmy(d).slice(0, 5); }).join(', ') + '.' : '') + '</p>';
-    } else rows += row('', 'Food traced', 'Needs two fridge counts', '');
-    return h3('<span class="' + placeClass(c.id) + ' ovname"><i class="cyp-swatch"></i>' + esc(shown(c.name)) + '</span>') + list(rows);
-  }).join('') + small('Yellow: a day of the week a quarter above or below the mean; food traced under 90%.');
+    var o = eatOverall(db, c.id, t), a = col(o.meals, o.leftBy.sch), b = col(o.meals.hol, o.leftBy.hol), rows = '';
+    var two = '<div class="ovtwo" data-two="' + c.id + '" role="table" aria-label="' + esc(shown(c.name)) + ': school days and holidays"><div class="ovtwo__r ovtwo__h" role="row"><span role="columnheader"></span><span role="columnheader">School days' + (holNow ? '' : ' ' + tag('ok', 'Now')) + '</span><span role="columnheader">Holidays' + (holNow ? ' ' + tag('ok', 'Now') : '') + '</span></div>' +
+      LAB.map(function (lab, i) { return !a[i] && !b[i] ? '' : '<div class="ovtwo__r" role="row"><span role="rowheader">' + lab + '</span><span role="cell">' + a[i] + '</span><span role="cell">' + b[i] + '</span></div>'; }).join('') + '</div>';
+    /* the food traced of each kind: between the first and the last fridge count of its last weeks */
+    var fa = o.foodBy.sch, fb = o.foodBy.hol, cell = function (x, it) { var f = x ? x.food[it.id] : null; if (!f || !f.total || f.pct == null) return ''; var rest = Math.round((f.gap - f.maybe) * 100) / 100; return (f.pctMaybe < 90 ? tag('warn', f.pct + '%') : f.pct + '%') + (f.pctMaybe < 90 && rest > 0 ? '<span class="small muted"> ' + esc(qtyUnit(rest, it.unit)) + ' not traced</span>' : ''); };
+    db.items.forEach(function (it) { var x = cell(fa, it), y = cell(fb, it); if (x || y) rows += '<div class="ovtwo__r" role="row"><span role="rowheader">' + esc(it.name) + ' traced</span><span role="cell">' + (x || '–') + '</span><span role="cell">' + (y || '–') + '</span></div>'; });
+    var per = function (x) { return x ? WDL[eatWeekday(x.store.startDate)] + ' ' + dmy(x.store.startDate).slice(0, 5) + ' to ' + WDL[eatWeekday(x.store.endDate)] + ' ' + dmy(x.store.endDate).slice(0, 5) : 'needs two fridge counts'; };
+    two = two.replace(/<\/div>$/, rows + '<div class="ovtwo__r" role="row"><span role="rowheader">Food traced between</span><span role="cell" class="small">' + per(fa) + '</span><span role="cell" class="small">' + per(fb) + '</span></div></div>'); rows = '';
+    return h3('<span class="' + placeClass(c.id) + ' ovname"><i class="cyp-swatch"></i>' + esc(shown(c.name)) + '</span>') + two;
+  }).join('') + small('Left over and not accounted: out of the portions cooked. Food traced: taken out (written) + left in the fridge, out of the stock at the first count + delivered; a week between two counts belongs to the kind of most of its days from Monday to Friday. Yellow: a day of the week a quarter above or below the mean; food traced under 90%.');
 }
 function shortTag(a) { return tag(a.sure ? 'danger' : 'warn', plural(a.missing.length, 'food', 'foods') + ' short'); }
 function useWords(it, v) { return v == null ? '–' : (it.use === 'kg' ? Math.round(v * 1000) + ' g' : fmt(Math.round(v * 100) / 100) + ' ' + esc(it.use)); }
@@ -257,7 +262,7 @@ SCREENS.overview = function () {
   });
   out += h2('Canteens this week') + (wide ? card(table([['Canteen'], ['Verdict'], ['Days (Mon to Sun)'], ['Portions a day', 1], ['Not accounted', 1], ['Menu of the week'], ['Fridge']], rows, null, { go: go })) : cards) +
     helpFold(small('<i class="dg dg--done"></i> complete · <i class="dg dg--part"></i> part written · <i class="dg dg--none"></i> nothing written · <i class="dg dg--absent"></i> nobody there or not counted · <i class="dg dg--off"></i> Saturday or Sunday, no count. Portions a day: the average of the days counted (counted + dinner and other places of the menu of the week), and against the menu of the week on the same days. ' + UNACC_TXT + ' In colour only above the margin: food short in the fridge over 10% of what passed through the store (20% when counted "about"), portions not accounted over 5% of the portions cooked.'), 'What the signs and numbers mean');
-  out += fold('general', 'All the weeks together', 'meals a day, leftovers, food traced', generalCard(db, cs, t));
+  out += fold('general', 'All the weeks together', 'school days and holidays apart', generalCard(db, cs, t));
   var shortN = accs.filter(function (a) { return a.fridge && a.missing.length; }).length, frNot = accs.filter(function (a) { return !a.fridge; }).length;
   out += fold('fridge', 'Fridge count', shortN ? tag('warn', plural(shortN, 'canteen', 'canteens') + ' short') : (frNot ? plural(frNot, 'canteen', 'canteens') + ' not counted' : tag('ok', 'Counted')), fridgeCard(db, cs, mon, t, wide));
   /* what to check: the findings; then, in grey, what is not written yet */

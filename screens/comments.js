@@ -242,13 +242,21 @@ function exportXlsx() {
   var ana = { name: 'Analysis', head: ['Canteen', 'Measure', 'Value', 'Unit', 'Detail'], rows: [] }, WDL = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   canteens(db).forEach(function (c) {
     var o = eatOverall(db, c.id, todayStr()), m = o.meals, nm = shown(c.name), r1 = function (x) { return Math.round(x * 10) / 10; };
-    if (m.n) {
-      ana.rows.push([nm, 'Meals a day, mean', r1(m.mean), 'portions', m.n + ' counted days, from ' + o.first]);
-      ana.rows.push([nm, 'Meals a day, spread (SD)', r1(m.sd), 'portions', '']);
-      ana.rows.push([nm, 'Meals a day, lowest', m.min, 'portions', m.minDay]);
-      ana.rows.push([nm, 'Meals a day, highest', m.max, 'portions', m.maxDay]);
-      m.wd.forEach(function (x, i) { if (x) ana.rows.push([nm, 'Meals on ' + WDL[i] + ', mean', r1(x.mean), 'portions', x.n + ' days']); });
-    }
+    /* beta 1.57: the school days and the holidays apart; the school days keep the names of the measures of before */
+    [[m, '', 'school days', o.leftBy.sch], [m.hol, ' in the holidays', 'holidays', o.leftBy.hol]].forEach(function (k) {
+      var mm = k[0], sx = k[1], l = k[3];
+      if (mm.n) {
+        ana.rows.push([nm, 'Meals a day' + sx + ', mean', r1(mm.mean), 'portions', mm.n + ' counted days (' + k[2] + ')']);
+        ana.rows.push([nm, 'Meals a day' + sx + ', spread (SD)', r1(mm.sd), 'portions', '']);
+        ana.rows.push([nm, 'Meals a day' + sx + ', lowest', mm.min, 'portions', mm.minDay]);
+        ana.rows.push([nm, 'Meals a day' + sx + ', highest', mm.max, 'portions', mm.maxDay]);
+        mm.wd.forEach(function (x, i) { if (x) ana.rows.push([nm, 'Meals on ' + WDL[i] + sx + ', mean', r1(x.mean), 'portions', x.n + ' days']); });
+      }
+      if (l.days) {
+        ana.rows.push([nm, 'Left at the end of the day' + sx + (sx ? '' : ', school days'), Math.round(1000 * l.left / l.cooked) / 10, '% of cooked', l.left + ' of ' + l.cooked + ' portions, ' + l.days + ' days']);
+        ana.rows.push([nm, 'Not accounted' + sx + (sx ? '' : ', school days'), Math.round(1000 * l.unacc / l.cooked) / 10, '% of cooked', l.unacc + ' of ' + l.cooked + ' portions, ' + l.days + ' days']);
+      }
+    });
     if (o.left.days) {
       ana.rows.push([nm, 'Portions cooked', o.left.cooked, 'portions', o.left.days + ' days with cooked, eaten and left']);
       ana.rows.push([nm, 'Left at the end of the day', Math.round(1000 * o.left.left / o.left.cooked) / 10, '% of cooked', o.left.left + ' portions']);
@@ -284,23 +292,24 @@ function chartSheet(db) {
   }
   var r1 = function (x) { return Math.round(x * 10) / 10; }, ord = [1, 2, 3, 4, 5, 6, 0];
   /* 1. meals a day by day of the week */
-  var cs1 = all.filter(function (c) { return sum.c[c.id].o.meals.n; });
+  /* beta 1.57: as in the Home, the days of now: in the school holidays the holidays of each canteen that counted one of them */
+  var cs1 = all.filter(function (c) { return hmNow(sum.c[c.id].o).m.n; });
   if (cs1.length) {
-    var days = ord.filter(function (i) { return cs1.some(function (c) { return sum.c[c.id].o.meals.wd[i]; }); });
-    block('Meals a day, by day of the week', findWeekday(all, sum), 'The mean of the days counted on that day of the week, in the school term (the school holidays are left out), since each canteen started.', ['Day'].concat(cs1.map(function (c) { return shown(c.name); })),
-      days.map(function (i) { return [WD[i]].concat(cs1.map(function (c) { var x = sum.c[c.id].o.meals.wd[i]; return x ? Math.round(x.mean) : ''; })); }),
+    var days = ord.filter(function (i) { return cs1.some(function (c) { return hmNow(sum.c[c.id].o).m.wd[i]; }); });
+    block('Meals a day, by day of the week: ' + hmKind(hmSel() === 'hol'), findWeekday(all, sum), 'The mean of the days counted on that day of the week, ' + hmIn(hmSel() === 'hol') + ' only (the kind of days shown in the Home when the file was made).', ['Day'].concat(cs1.map(function (c) { return shown(c.name); })),
+      days.map(function (i) { return [WD[i]].concat(cs1.map(function (c) { var x = hmNow(sum.c[c.id].o).m.wd[i]; return x ? Math.round(x.mean) : ''; })); }),
       { kind: 'col', axis: 'meals a day', series: cs1.map(function (c, j) { return { name: shown(c.name), c: j + 1, color: hex(c) }; }) });
   }
   /* 3. leftovers */
   var lv = leftVals(all, sum);
-  if (lv.length) block('Leftovers and portions unexplained, in % of the portions cooked', findLeft(all, sum), 'Portions, not food. Only the days with the portions cooked, eaten and left all written; nothing estimated. Unexplained = cooked − eaten − left: portions nobody counted as eaten or left. Margin 5%: counting by hand loses a few portions in a hundred; above 5% is worth a question.', ['Canteen', 'Left over %', 'Unexplained %', 'Portions cooked', 'Days', 'Portions left over', 'Portions unexplained'],
+  if (lv.length) block('Leftovers and portions unexplained, in % of the portions cooked: ' + hmKind(hmSel() === 'hol'), findLeft(all, sum), 'Portions, not food. Only the days with the portions cooked, eaten and left all written; nothing estimated. Unexplained = cooked − eaten − left: portions nobody counted as eaten or left. Margin 5%: counting by hand loses a few portions in a hundred; above 5% is worth a question.', ['Canteen', 'Left over %', 'Unexplained %', 'Portions cooked', 'Days', 'Portions left over', 'Portions unexplained'],
     lv.map(function (x) { return [shown(x.c.name), r1(x.left), r1(x.una), x.l.cooked, x.l.days, x.l.left, x.l.unacc]; }),
     { kind: 'bar', axis: '% of the portions cooked', fmt: '0.0', max: Math.max(10, Math.ceil(Math.max.apply(null, lv.map(function (x) { return Math.max(x.left, Math.abs(x.una)); })) / 5) * 5), series: [{ name: 'Left over %', c: 1, color: '0091D5' }, { name: 'Unexplained %', c: 2, color: '0A2A5C' }] });
   /* 4. food traced */
   var tr = [];
-  all.forEach(function (c) { var o = sum.c[c.id].o; if (!o.store) return; db.items.forEach(function (it) { var f = o.food[it.id]; if (!f || !f.total || f.pct == null) return;
+  all.forEach(function (c) { var o = hmNow(sum.c[c.id].o).st; if (!o) return; db.items.forEach(function (it) { var f = o.food[it.id]; if (!f || !f.total || f.pct == null) return;
     tr.push([shown(c.name) + ', ' + it.name.toLowerCase(), f.pct, f.pctMaybe - f.pct, Math.max(0, 100 - f.pctMaybe), Math.round(f.total * 100) / 100, Math.round(f.traced * 100) / 100, Math.round(f.maybe * 100) / 100, Math.round(Math.max(0, f.total - f.traced - f.maybe) * 100) / 100, it.unit, dayName(o.store.startDate), dayName(o.store.endDate)]); }); });
-  if (tr.length) block('Food traced: from the deliveries to the plates, in % of the food that came in', findTraced(db, all, sum), 'Came in = in the fridge at the first weekly stock count + the deliveries. Written = taken out for cooking (each day) + left in the fridge at the last count. Maybe = what the days with nothing written (weekend, days not counted) could have used: their usual meals (mean + 1.645 standard deviations, a quarter more for a second protein) times the food a portion; a ceiling, not a measure. The rest is not traced. Under 90% is to check',
+  if (tr.length) block('Food traced, from the deliveries to the plates, in % of the food that came in: ' + hmKind(hmSel() === 'hol'), findTraced(db, all, sum), 'Came in = in the fridge at the first weekly stock count + the deliveries. Written = taken out for cooking (each day) + left in the fridge at the last count. Maybe = what the days with nothing written (weekend, days not counted) could have used: their usual meals (mean + 1.645 standard deviations, a quarter more for a second protein) times the food a portion; a ceiling, not a measure. The rest is not traced. Under 90% is to check',
     ['Canteen and food', 'Written %', 'Maybe %', 'Not traced %', 'Came in', 'Written', 'Maybe', 'Not traced', 'Unit', 'From', 'To'], tr,
     { kind: 'bar', stacked: true, max: 100, fmt: '0;-0;;', axis: '% of the food that came in', series: [{ name: 'Written %', c: 1, color: '0B5FA5' }, { name: 'Maybe %', c: 2, color: '0091D5', pattern: true }, { name: 'Not traced %', c: 3, color: 'D5DBE6' }] });
   if (!sh.charts.length) push(['Nothing counted yet.']);

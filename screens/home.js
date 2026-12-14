@@ -59,32 +59,46 @@ function homeTodoHtml(db, cs, t) {
    beta 1.55 (Mauro, 9/12): no "–" (the words say why there is no number); the column of the food traced is gone ("not helpful like it is
    now": the chart Food traced says it); "not accounted" says how many portions, of how many cooked, on how many days; the meals a day are
    those of the school term, the holidays apart */
+/* beta 1.57 (Mauro, 14/12: "tutto deve ricalcare questa cosa, anche nelle charts: non hanno senso se le prendo in assoluto e non riesco a
+   dividerle tra holiday e non holiday"): the Home shows one kind of days at a time, the school days or the holidays, for the numbers of the
+   canteens and for the three charts. It opens on the kind of today; the choice above the canteens changes it (S.hmK).
+   hmNow(o): the numbers of a canteen for the kind shown { hol, m, other, left, st } */
+function hmSel() { return S.hmK === 'sch' || S.hmK === 'hol' ? S.hmK : (eatHoliday(todayStr()) ? 'hol' : 'sch'); }
+function hmNow(o) { var hol = hmSel() === 'hol'; return { hol: hol, m: hol ? o.meals.hol : o.meals, other: hol ? o.meals : o.meals.hol, left: o.leftBy[hol ? 'hol' : 'sch'], st: o.foodBy[hol ? 'hol' : 'sch'] }; }
+function hmKind(hol) { return hol ? 'holidays' : 'school days'; }
+function hmIn(hol) { return hol ? 'in the holidays' : 'on the school days'; }
+function hmSwitch() {
+  var k = hmSel(), now = eatHoliday(todayStr()) ? 'hol' : 'sch';
+  return '<div data-hmk>' + choice('Days shown in the numbers and in the charts', [['sch', 'School days'], ['hol', 'Holidays']].map(function (x) { return { l: x[1] + (x[0] === now ? ' (now)' : ''), on: k === x[0], at: 'data-a="hmK" data-k="' + x[0] + '"' }; }), { name: 'hmk', cols: 2 }) + '</div>';
+}
+A.hmK = function (el) { S.hmK = el.getAttribute('data-k'); S.keepScroll = true; render(); };
 function homeBoard(db, cs, sum) {
   var rows = cs.map(function (c) {
-    var o = sum.c[c.id].o, m = o.meals, l = o.left, h = m.hol;
+    var o = sum.c[c.id].o, nw = hmNow(o), m = nw.m, h = nw.other, l = nw.left;
     var una = l.days ? 100 * l.unacc / l.cooked : null, lef = l.days ? 100 * l.left / l.cooked : null;
     function fig(v, lab, sub, bad) { return '<span class="hmfig' + (bad ? ' hmfig--warn' : '') + '">' + (v == null ? '<span class="hmfig__none">' + sub + '</span><span>' + lab + '</span>' : '<b class="num">' + v + (bad ? ic('alert') : '') + '</b><span class="hmfig__lab">' + lab + '</span>' + (sub ? '<span class="hmfig__sub">' + sub + '</span>' : '')) + '</span>'; }
     return '<a href="#" class="hmrow" ' + openAt(c) + '><span class="hmrow__head">' + hmName(c) + goIc() + '</span>' +
       '<span class="hmrow__figs">' +
-      fig(m.n ? nf(m.mean) : null, 'meals a day', m.n ? 'term, ' + plural(m.n, 'day', 'days') + (h.n ? ' · holidays ' + nf(h.mean) : '') : (h.n ? 'term: no day yet; holidays ' + nf(h.mean) + ' (' + plural(h.n, 'day', 'days') + ')' : 'no day counted yet')) +
+      fig(m.n ? nf(m.mean) : null, 'meals a day', m.n ? hmKind(nw.hol) + ', ' + plural(m.n, 'day', 'days') + (h.n ? ' · ' + hmKind(!nw.hol) + ' ' + nf(h.mean) : '') : (h.n ? 'no day counted ' + hmIn(nw.hol) + ' · ' + hmKind(!nw.hol) + ' ' + nf(h.mean) : 'no day counted yet')) +
       fig(lef == null ? null : Math.round(lef) + '%', 'portions left over', l.days ? nf(l.left) + ' of ' + nf(l.cooked) + ' cooked' : 'leftovers not written yet') +
       fig(una == null ? null : (Math.round(una * 10) / 10) + '%', 'portions unexplained', l.days ? nf(l.unacc) + ' of ' + nf(l.cooked) + ', ' + plural(l.days, 'day', 'days') : 'not written yet', una > 5) +
       '</span></a>';
   }).join('');
   return '<div class="cyp-card hmboard" data-hmboard>' + rows + '</div>' +
-    small('Since each canteen started. Meals a day: the mean of the days counted in the school term; the school holidays apart. Portions left over and unexplained: out of the portions cooked, on the days with the portions cooked, eaten and left all written. Unexplained = cooked − eaten − left: portions that nobody counted as eaten or left. A triangle: more than 5% unexplained.');
+    small('Since each canteen started, ' + hmIn(hmSel() === 'hol') + ' only. Meals a day: the mean of the days counted. Portions left over and unexplained: out of the portions cooked, on the days with the portions cooked, eaten and left all written. Unexplained = cooked − eaten − left: portions that nobody counted as eaten or left. A triangle: more than 5% unexplained.');
 }
 
 /* ---------- the three charts (the same as the Charts sheet of the Excel) ---------- */
 function hmChart(id, t, finding, body, how) { return '<figure class="cyp-card hmchart" data-chart="' + id + '"><h3 class="hmchart__t label-caps">' + t + '</h3>' + (finding ? '<p class="hmfind">' + finding + '</p>' : '') + body + (how ? '<figcaption class="small muted">' + how + '</figcaption>' : '') + '</figure>'; }
+function hmNone(id, t, why) { var hol = hmSel() === 'hol'; return hmChart(id, t + ': ' + hmKind(hol), '', '<p class="muted">' + why + ' ' + hmIn(hol) + ' yet.</p>', ''); }
 /* 1. meals a day by day of the week, one row of bars for each canteen, each on its own scale; the dashed line is its mean */
 /* the answers of the three charts, in words (the Home and the Charts sheet of the Excel say the same) */
 function findWeekday(cs, sum) {
   var best = null;
-  cs.forEach(function (c) { var m = sum.c[c.id].o.meals; if (m.n < 3) return; m.wd.forEach(function (x, i) { if (!x || x.n < 2) return; var r = x.mean / m.mean; if (!best || Math.abs(r - 1) > Math.abs(best.r - 1)) best = { c: c, i: i, v: x.mean, r: r, mean: m.mean }; }); });
+  cs.forEach(function (c) { var m = hmNow(sum.c[c.id].o).m; if (m.n < 3) return; m.wd.forEach(function (x, i) { if (!x || x.n < 2) return; var r = x.mean / m.mean; if (!best || Math.abs(r - 1) > Math.abs(best.r - 1)) best = { c: c, i: i, v: x.mean, r: r, mean: m.mean }; }); });
   return best && Math.abs(best.r - 1) >= 0.15 ? shown(best.c.name) + ' on ' + WD[best.i] + ': ' + nf(best.v) + ' meals, ' + Math.round(Math.abs(best.r - 1) * 100) + '% ' + (best.r < 1 ? 'fewer' : 'more') + ' than its usual ' + nf(best.mean) + '.' : 'No day of the week stands out.';
 }
-function leftVals(cs, sum) { return cs.filter(function (c) { return sum.c[c.id].o.left.days; }).map(function (c) { var l = sum.c[c.id].o.left; return { c: c, l: l, left: 100 * l.left / l.cooked, una: 100 * l.unacc / l.cooked }; }); }
+function leftVals(cs, sum) { return cs.filter(function (c) { return hmNow(sum.c[c.id].o).left.days; }).map(function (c) { var l = hmNow(sum.c[c.id].o).left; return { c: c, l: l, left: 100 * l.left / l.cooked, una: 100 * l.unacc / l.cooked }; }); }
 function findLeft(cs, sum) {
   var v = leftVals(cs, sum); if (!v.length) return '';
   var w = v.slice().sort(function (a, b) { return b.una - a.una; })[0], r = Math.round(w.una * 10) / 10;
@@ -92,7 +106,7 @@ function findLeft(cs, sum) {
 }
 function tracedLow(db, cs, sum) {
   var low = null;
-  cs.forEach(function (c) { var o = sum.c[c.id].o; if (!o.store) return; db.items.forEach(function (it) { var f = o.food[it.id]; if (!f || !f.total || f.pct == null) return; if (!low || f.pctMaybe < low.p) low = { c: c, it: it, p: f.pctMaybe, rest: Math.round((f.gap - f.maybe) * 100) / 100, total: Math.round(f.total * 100) / 100 }; }); });
+  cs.forEach(function (c) { var o = hmNow(sum.c[c.id].o).st; if (!o) return; db.items.forEach(function (it) { var f = o.food[it.id]; if (!f || !f.total || f.pct == null) return; if (!low || f.pctMaybe < low.p) low = { c: c, it: it, p: f.pctMaybe, rest: Math.round((f.gap - f.maybe) * 100) / 100, total: Math.round(f.total * 100) / 100 }; }); });
   return low;
 }
 function findTraced(db, cs, sum) {
@@ -102,18 +116,18 @@ function findTraced(db, cs, sum) {
 function chartWeekday(cs, sum) {
   var rows = '';
   cs.forEach(function (c) {
-    var m = sum.c[c.id].o.meals; if (!m.n) return;
+    var nw = hmNow(sum.c[c.id].o), m = nw.m; if (!m.n) return;
     var top = Math.max.apply(null, m.wd.map(function (x) { return x ? x.mean : 0; })) * 1.15, order = [1, 2, 3, 4, 5, 6, 0];
-    rows += '<div class="hmwd"><div class="hmwd__head">' + hmName(c) + '<span class="small muted">mean ' + nf(m.mean) + ' · ' + plural(m.n, 'day', 'days') + '</span></div><div class="hmwd__bars ' + placeClass(c.id) + '" role="img" aria-label="' + esc(shown(c.name)) + ': ' + order.filter(function (i) { return m.wd[i]; }).map(function (i) { return WD3[i] + ' ' + nf(m.wd[i].mean); }).join(', ') + '">' +
+    rows += '<div class="hmwd"><div class="hmwd__head">' + hmName(c) + '<span class="small muted">' + hmKind(nw.hol) + ' · mean ' + nf(m.mean) + ' · ' + plural(m.n, 'day', 'days') + '</span></div><div class="hmwd__bars ' + placeClass(c.id) + '" role="img" aria-label="' + esc(shown(c.name)) + ': ' + order.filter(function (i) { return m.wd[i]; }).map(function (i) { return WD3[i] + ' ' + nf(m.wd[i].mean); }).join(', ') + '">' +
       '<i class="hmwd__mean" style="bottom:' + (20 + 74 * m.mean / top).toFixed(1) + 'px"></i>' +
       order.map(function (i) { var x = m.wd[i]; return '<span class="hmwd__col" title="' + WD3[i] + (x ? ': ' + nf(x.mean) + ' meals, ' + plural(x.n, 'day', 'days') : ': no day counted') + '"><span class="hmwd__v num">' + (x ? nf(x.mean) : '') + '</span><i style="height:' + (x ? (100 * x.mean / top).toFixed(1) : 0) + '%"></i><span class="hmwd__d">' + WD3[i].slice(0, 2) + '</span></span>'; }).join('') + '</div></div>';
   });
-  if (!rows) return '';
-  return hmChart('weekday', 'Meals a day, by day of the week', esc(findWeekday(cs, sum)), rows, 'The mean of the days counted on that day of the week, in the school term (the holidays are left out). Each canteen on its own scale; the dashed line is its mean.');
+  if (!rows) return hmNone('weekday', 'Meals a day, by day of the week', 'No day counted');
+  return hmChart('weekday', 'Meals a day, by day of the week: ' + hmKind(hmSel() === 'hol'), esc(findWeekday(cs, sum)), rows, 'The mean of the days counted on that day of the week, ' + hmIn(hmSel() === 'hol') + ' only. Each canteen on its own scale; the dashed line is its mean.');
 }
 /* 3. leftovers: for each canteen two bars, left over and not accounted, in % of the portions cooked; the margin of 5% is the dashed line */
 function chartLeft(cs, sum) {
-  var vals = leftVals(cs, sum); if (!vals.length) return '';
+  var vals = leftVals(cs, sum); if (!vals.length) return hmNone('left', 'Leftovers and portions unexplained', 'No day with the portions cooked, eaten and left all written');
   var top = Math.max(10, Math.ceil(Math.max.apply(null, vals.map(function (x) { return Math.max(x.left, Math.abs(x.una)); })) / 5) * 5);
   function bar(v, cls, lab, n) { var w = Math.max(0, Math.min(100, 100 * Math.abs(v) / top)); return '<span class="hmlb"><span class="hmlb__l">' + lab + '</span><span class="hmlb__t"><i class="hmlb__m" style="left:' + (500 / top) + '%"></i><i class="' + cls + '" style="width:' + w.toFixed(1) + '%"></i></span><b class="num">' + (Math.round(v * 10) / 10) + '%</b></span><span class="hmlb__n small muted">' + n + '</span>'; }
   /* beta 1.55 (Mauro, 9/12: "a cosa si riferisce questo 4%? è sparito del cibo? quanto, e in quale settimana?"): the portions, the days, the day with most */
@@ -122,7 +136,7 @@ function chartLeft(cs, sum) {
     var big = l.list.slice().sort(function (a, b) { return Math.abs(b.n) - Math.abs(a.n); })[0];
     return plural(l.list.length, 'day', 'days') + ' with portions unexplained' + (l.list.length > 1 ? '; most on ' + hmDay(big.d) + ': ' + big.n + ' of ' + big.cooked + ' cooked' : ': ' + hmDay(big.d) + ', ' + big.n + ' of ' + big.cooked + ' cooked') + '.';
   }
-  return hmChart('left', 'Leftovers and portions unexplained', esc(findLeft(cs, sum)), vals.map(function (x) {
+  return hmChart('left', 'Leftovers and portions unexplained: ' + hmKind(hmSel() === 'hol'), esc(findLeft(cs, sum)), vals.map(function (x) {
     return '<div class="hmlrow"><div class="hmwd__head">' + hmName(x.c) + '<span class="small muted">' + nf(x.l.cooked) + ' portions cooked · ' + plural(x.l.days, 'day', 'days') + '</span></div>' +
       bar(x.left, 'hmlb--left', 'Left over', nf(x.l.left) + ' portions, kept for another day') + bar(x.una, 'hmlb--una', 'Unexplained', nf(x.l.unacc) + ' portions. ' + days(x.l)) + '</div>';
   }).join('') + '<div class="hmleg"><span class="hmkey"><i class="hmlb--left"></i>Left over</span><span class="hmkey"><i class="hmlb--una"></i>Unexplained (cooked − eaten − left)</span><span class="hmkey"><i class="hmkey__m"></i>Margin 5%</span></div>',
@@ -133,7 +147,7 @@ function chartLeft(cs, sum) {
 function chartTraced(db, cs, sum) {
   var rows = '';
   cs.forEach(function (c) {
-    var o = sum.c[c.id].o; if (!o.store) return; var r = '';
+    var o = hmNow(sum.c[c.id].o).st; if (!o) return; var r = '';
     db.items.forEach(function (it) {
       var f = o.food[it.id]; if (!f || !f.total || f.pct == null) return;
       var bad = f.pctMaybe < 90, q = function (v) { return qtyUnit(Math.round(v * 100) / 100, it.unit); }, rest = Math.max(0, f.total - f.traced - f.maybe);
@@ -143,9 +157,9 @@ function chartTraced(db, cs, sum) {
     });
     if (r) rows += '<div class="hmlrow"><div class="hmwd__head">' + hmName(c) + '<span class="small muted">' + hmDay(o.store.startDate) + ' to ' + hmDay(o.store.endDate) + '</span></div>' + r + '</div>';
   });
-  if (!rows) return '';
-  return hmChart('traced', 'Food traced: from the deliveries to the plates', esc(findTraced(db, cs, sum)), rows + '<div class="hmleg"><span class="hmkey"><i class="hmmeter__a"></i>Written: taken out for cooking, or still in the fridge</span><span class="hmkey"><i class="hmmeter__b"></i>Maybe used on the days not written (estimate)</span><span class="hmkey"><i class="hmkey__m"></i>90%</span></div>',
-    'What it shows: of the food that came in (in the fridge at the first weekly stock count, plus the deliveries), how much is written as taken out for cooking each day, or is still in the fridge at the last count. The rest is not traced. ' +
+  if (!rows) return hmNone('traced', 'Food traced, from the deliveries to the plates', 'Fewer than two weekly stock counts');
+  return hmChart('traced', 'Food traced, from the deliveries to the plates: ' + hmKind(hmSel() === 'hol'), esc(findTraced(db, cs, sum)), rows + '<div class="hmleg"><span class="hmkey"><i class="hmmeter__a"></i>Written: taken out for cooking, or still in the fridge</span><span class="hmkey"><i class="hmmeter__b"></i>Maybe used on the days not written (estimate)</span><span class="hmkey"><i class="hmkey__m"></i>90%</span></div>',
+    'What it shows: between the first and the last weekly stock count of the ' + hmKind(hmSel() === 'hol') + ' (a week belongs to the kind of most of its days from Monday to Friday), of the food that came in (in the fridge at the first count, plus the deliveries), how much is written as taken out for cooking each day, or is still in the fridge at the last count. The rest is not traced. ' +
     'The estimate (light part): on the days with nothing written (the weekend, a day not counted) the canteen served about its usual number of meals: the mean of the days counted, plus a margin of 1.645 standard deviations (95% of the days stay under it), and a quarter more for a second protein. That number of portions, times the food a portion of the canteen, is how much food those days could have used. ' +
     'How reliable: it is a ceiling, not a measure. It says the food could have gone on those days, not that it did; with few days counted it is wide. The numbers under each bar are what to look at: a small food (1.5 kg of fish) weighs less than a big one (50 kg of pork).');
 }
@@ -157,9 +171,9 @@ SCREENS.home = function () {
   var out = '<div class="pagehead"><h1 class="heading-2">Home</h1><span class="muted">' + dayName(t) + '</span></div>';
   /* beta 1.55: the school holidays (the term calendar of Zambia): fewer meals are normal, the means use the term days */
   var hol = eatHoliday(t);
-  if (hol) out += banner('', '<b>' + esc(hol.name) + ' until ' + hmDay(hol.to) + '.</b> The special school and Nkwazi community school are closed, some children of Minsundu are at home, few children come to Mary Christine; Luigi and Nkwazi centre stay open. Fewer meals than in the term are normal: the means of the meals use the days of the school term, the holidays are shown apart.');
+  if (hol) out += banner('', '<b>' + esc(hol.name) + ' until ' + hmDay(hol.to) + '.</b> The special school and Nkwazi community school are closed, some children of Minsundu are at home, few children come to Mary Christine; Luigi and Nkwazi centre stay open. Fewer meals than on the school days are normal. The numbers and the charts below show the holidays; the choice above the canteens shows the school days.');
   out += h2('To decide') + homeTodoHtml(db, cs, t);
-  out += h2('The canteens') + homeBoard(db, cs, sum);
+  out += h2('The canteens') + hmSwitch() + homeBoard(db, cs, sum);
   var ch = chartWeekday(cs, sum) + chartLeft(cs, sum) + chartTraced(db, cs, sum);
   if (ch) out += h2('Charts') + '<div class="hmcharts">' + ch + '</div>';
   return out + '<div class="two">' + btn('This week, canteen by canteen', 'data-a="go" data-to="overview"', '', 'cal') + btn('Export all data in Excel', 'data-a="export"', '', 'down') + '</div>' +
