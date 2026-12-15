@@ -594,6 +594,11 @@ assert.ok(r.results[0].again);
   const k = C.eatPlanCheck(db, 'MIN', '2026-11-26'); assert.deepEqual(k.portions, { plan: 170, cooked: 182, why: '12 more: the skills came back' });
   const du = C.eatDayUse(db, 'MIN', '2026-11-26'); assert.deepEqual([du.cookedP, du.cookedWhy], [182, '12 more: the skills came back']);
   assert.ok(ent('dbefore', 'MIN', '2026-11-26', '', { q: { mm: 1.5 }, nc: {}, u: { mm: 'unit' } }).ok); assert.equal(C.eatGet(db, 'dbefore', 'MIN', '2026-11-26', '').data.pc, undefined);
+  // beta 1.58 (Giovanni, Minsundu 14/12: "140: an estimated number"): the portions cooked can be an estimate; only true is kept
+  assert.ok(ent('dbefore', 'MIN', '2026-11-26', '', { q: { mm: 1.5 }, nc: {}, u: { mm: 'unit' }, pc: 140, pce: true }).ok);
+  assert.equal(C.eatGet(db, 'dbefore', 'MIN', '2026-11-26', '').data.pce, true); assert.equal(C.eatDayUse(db, 'MIN', '2026-11-26').cookedEst, true);
+  assert.equal(C.eatPlanCheck(db, 'MIN', '2026-11-26').portions.est, true);
+  assert.ok(ent('dbefore', 'MIN', '2026-11-26', '', { q: { mm: 1.5 }, nc: {}, u: { mm: 'unit' }, pc: 140, pce: 'yes' }).ok); assert.equal(C.eatGet(db, 'dbefore', 'MIN', '2026-11-26', '').data.pce, undefined);
 }
 // beta 1.10 (Daniela 26/11): pork for most, chicken for who does not eat pork: each food shared by its own portions
 {

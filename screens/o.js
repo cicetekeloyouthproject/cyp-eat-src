@@ -347,7 +347,8 @@ function enter(scr) {
     if (scr === 'before') for (var akk in EAT_ALT) S.f['ak_' + akk] = e && e.data.ak && e.data.ak[akk] != null ? e.data.ak[akk] : lastBucketKg(db, c, akk);
     S.f.u = {}; rows.forEach(function (id) { var it = eatItem(db, id); if (!it || (it.unit === it.use && !EAT_ALT[id])) return; S.f.u[id] = scr === 'after' ? (bu[id] || 'use') : (e ? ((su && su[id]) || 'use') : 'unit'); });
     /* leftovers in portions: the size of one portion of each food; saved ones show again in portions */
-    if (scr === 'before') { delete S.f.q.pc; S.f.q.pc = e && e.data.pc != null ? e.data.pc : null; S.f.pcw = e && e.data.pcw ? e.data.pcw : ''; Object.keys(S.f.q).forEach(function (k) { if (k.indexOf('pp_') === 0) delete S.f.q[k]; }); if (e && e.data.pp) for (var k10 in e.data.pp) S.f.q['pp_' + k10] = e.data.pp[k10]; }
+    if (scr === 'before') { delete S.f.q.pc; S.f.q.pc = e && e.data.pc != null ? e.data.pc : null; S.f.pcw = e && e.data.pcw ? e.data.pcw : ''; S.f.pce = !!(e && e.data.pce); Object.keys(S.f.q).forEach(function (k) { if (k.indexOf('pp_') === 0) delete S.f.q[k]; }); if (e && e.data.pp) for (var k10 in e.data.pp) S.f.q['pp_' + k10] = e.data.pp[k10]; }
+    if (scr === 'before') { var bdr = KV.get('bdraft', {})[bDraftKey()]; if (bdr) { S.f = JSON.parse(JSON.stringify(bdr)); S.f.fromDraft = true; } }
     if (scr === 'after') { S.f.when = 'end'; S.f.dn = dayNoteText(db, c, d); S.f.ask = dayNoteAsk(db, c, d); S.f.q = { pr: e && e.data.pr != null ? e.data.pr : null, gv: e && e.data.gv ? e.data.gv : null }; S.f.nc = {}; S.f.byFood = !!(e && e.data.prf); if (e && e.data.prf) for (var fk in e.data.prf) S.f.q['pf_' + fk] = e.data.prf[fk]; if (e && e.data.gv) S.fo.gv = true; }
     if (false) {
       S.f.ps = {}; rows.forEach(function (id) {
@@ -1069,8 +1070,21 @@ A.saveBefore = function () {
   S.f.rows.forEach(function (id) { if (d.u[id] !== 'alt' || !EAT_ALT[id] || S.f.nc[id]) return; var k = eatNum(S.f['ak_' + id]); if (k > 0) { ak[id] = k; anyAk = true; } else if (d.q[id]) noAk.push(eatItem(view(), id).name); });
   if (noAk.length) { S.notice = 'Write about how many kg one bucket holds: ' + noAk.join(', ') + '.'; return render(); }
   if (anyAk) d.ak = ak;
+  if (S.f.pce && d.pc != null) d.pce = true;
+  bDraftDrop();
   var toPeople = peopleOpen(); saveEntry('dbefore', '', d); setStepSkip('before', false); S.notice = ''; go(toPeople ? 'people' : 'today');
 };
+/* beta 1.58: the quantities of today kept on this phone, to finish later (one draft for each centre and day) */
+function devWord() { return WIDE.matches ? 'computer' : 'phone'; }
+function bDraftKey() { return 'before|' + S.sess.centre + '|' + S.date; }
+function bDraftHas(c, d) { return !!KV.get('bdraft', {})['before|' + c + '|' + d]; }
+function bDraftDrop() { var dr = KV.get('bdraft', {}); delete dr[bDraftKey()]; KV.set('bdraft', dr); }
+A.beforeLater = function () {
+  var dr = KV.get('bdraft', {}), f = JSON.parse(JSON.stringify(S.f)); delete f.fromDraft; dr[bDraftKey()] = f; KV.set('bdraft', dr);
+  okSignal(); go('today'); S.good = 'Kept on this ' + devWord() + '. Open Quantities for today to finish.'; render();
+};
+A.pcUse = function (el) { S.f.q.pc = Number(el.getAttribute('data-n')); S.f.pce = true; S.keepScroll = true; render(); };
+A.pcEst = function () { S.f.pce = !S.f.pce; S.keepScroll = true; render(); };
 A.dnAsk = function () { S.f.ask = !S.f.ask; S.keepScroll = true; render(); if (S.f.ask) { var el = document.getElementById('dn'); if (el && !el.value) try { el.focus({ preventScroll: true }); } catch (e) {} } };
 /* the office marks a request of the kitchen as answered: the comment stays as written, with its author */
 A.askDone = function (el) {

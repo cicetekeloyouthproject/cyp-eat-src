@@ -280,4 +280,6 @@ body.cmpick main *:hover, body.cmpick nav *:hover { outline: 2px solid var(--dan
 .ovtwo__h { border-top: 0; font-weight: 600; align-items: end; }
 .ovtwo__r > span:first-child { color: var(--ink-muted); }
 .ovtwo__r > span { min-width: 0; overflow-wrap: anywhere; }
+.usual { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 8px; }
+.usual p { margin: 0; }
 </style>

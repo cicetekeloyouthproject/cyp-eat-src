@@ -1,11 +1,13 @@
 SCREENS.before = function () {
   var db = view(), f = S.f, more = db.items.filter(function (it) { return f.rows.indexOf(it.id) < 0; });
-  return backLink() + title('Quantities for today') + dayTitle() + skipNote('before') + helpFold('<p>Write the food taken out of the store and the fridge for the meals of today, in kg, bags or trays. For a half or a quarter, tap ½ or ¼.</p>' + (WIDE.matches ? '' : '<p>' + COOKED_HELP + '</p>')) +
+  return backLink() + title('Quantities for today') + dayTitle() + skipNote('before') + (f.fromDraft ? banner('', 'You started this page earlier on this ' + devWord() + '. Finish it and tap Save.') : '') + helpFold('<p>Write the food taken out of the store and the fridge for the meals of today, in kg, bags or trays. For a half or a quarter, tap ½ or ¼.</p>' + (WIDE.matches ? '' : '<p>' + COOKED_HELP + '</p>')) +
     (othersOf(db, S.sess.centre, S.date).length ? banner('', 'Write all the food taken out today, also the food cooked here for ' + othersWords(db, S.sess.centre, S.date) + '.') : '') +
     cookedCard(db) +
     card(f.rows.length ? foodRowsHtml(f, false) : '<p class="muted">No food on the menu.</p>') +
     (more.length ? card(h3('Add another food') + '<div class="wrap">' + more.map(function (it) { return btn('+ ' + esc(it.name), 'data-a="addRow" data-id="' + it.id + '"'); }).join('') + '</div>') : '') +
-    btn(peopleOpen() ? 'Save and count the portions' : 'Save', 'data-a="saveBefore"', 'primary block') + skipBtn('before');
+    btn(peopleOpen() ? 'Save and count the portions' : 'Save', 'data-a="saveBefore"', 'primary block') +
+    /* beta 1.58 (Mauro, Luigi 10/12: "an option to save and continue writing the information later"): what is written stays on this phone */
+    btn('Finish later', 'data-a="beforeLater"', 'block') + small('Keeps what you wrote on this ' + devWord() + '. Come back to this page to finish and tap Save.') + skipBtn('before');
 };
 SCREENS.after = function () {
   var db = view(), c = S.sess.centre, b = eatGet(db, 'dbefore', c, S.date, '');
@@ -163,10 +165,27 @@ function ppCard(db) {
   return card(h3('Different foods for some people') + '<p class="small muted">Some had one food and some another (pork, and chicken for who does not eat pork). Write the portions of each food. Leave empty a food that every portion had.</p>' +
     ids.map(function (id) { return qRow('pp_' + id, 'Portions with ' + eatItem(db, id).name.toLowerCase(), 'portions', S.f.q['pp_' + id], undefined, 1); }).join(''));
 }
-var COOKED_HELP = 'Count every portion cooked today: every meal, supper, the kitchen staff and food cooked for others. If the cook does not know, leave it empty.';
+var COOKED_HELP = 'Count every portion cooked today: every meal, supper, the kitchen staff and food cooked for others. If the cook does not know the exact number, write the number the cook expects and tick An estimate.';
+/* beta 1.58 (Giovanni, Minsundu 11 and 14/12: "Chris doesn't know how many portions to cook", "doesn't have a precise number of people
+   expected at lunch", "140: an estimated number"): the portions usually eaten on this day of the week, a button to take that number,
+   and a tick for a number that is an estimate (shown as such to the office) */
+var USUAL = { k: '', v: null };
+function usualHere(db, c, d) {
+  var key = c + '|' + d + '|' + db.entries.length; if (USUAL.k !== key) USUAL = { k: key, v: eatUsual(eatUsualDays(db, c, d), d) };
+  return USUAL.v;
+}
+function usualLine(db) {
+  var us = usualHere(db, S.sess.centre, S.date); if (!us) return '';
+  var n = Math.round(us.n), wd = WDFULL[eatWeekday(S.date)], when = us.wd ? 'on ' + wd + 's' : 'a day';
+  var last = us.days === 1 ? (us.wd ? 'last ' + wd : 'the last day counted') : 'the last ' + us.days + ' ' + (us.wd ? wd + 's' : 'days counted');
+  return '<div class="usual"><p class="small">Usually eaten here ' + when + (eatHoliday(S.date) ? ' in the holidays' : '') + ': <b>about ' + n + ' portions</b> (' + last + ', every meal).</p>' +
+    (eatNum(S.f.q.pc) === n ? '' : btn('Cook for ' + n, 'data-a="pcUse" data-n="' + n + '"', 'small')) + '</div>';
+}
 function cookedCard(db) {
   return card(h3('Portions cooked today') + (WIDE.matches ? '<p class="small muted">' + COOKED_HELP + '</p>' : '') +
-    qRow('pc', 'Portions cooked', 'portions', S.f.q.pc, undefined, 1) + '<div id="pcm">' + cookedMatch(db) + '</div>');
+    '<div id="pcu">' + usualLine(db) + '</div>' + qRow('pc', 'Portions cooked', 'portions', S.f.q.pc, undefined, 1) +
+    choice('', [{ l: 'An estimate', on: !!S.f.pce, at: 'data-a="pcEst"' }], { many: true, aria: 'The number of portions cooked is an estimate' }) +
+    '<div id="pcm">' + cookedMatch(db) + '</div>');
 }
 function cookedMatch(db) {
   var pp = planPortions(db, S.sess.centre, S.date), n = eatNum(S.f.q.pc);

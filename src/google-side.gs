@@ -68,7 +68,7 @@ function details_(db, e) {
     var alt = d.alt && d.alt[id], how = alt ? ' (written: ' + altWords_(it, alt) + ')' : '';
     parts.push(it.name + ' ' + (nc[id] || q[id] == null ? 'not counted' : (d.ab && d.ab[id] ? 'about ' : '') + q[id] + ' ' + unit + how));
   }
-  if (e.type === 'dbefore' && d.pc != null) parts.push('Portions cooked ' + d.pc + (d.pcw ? ' (why different from the menu of the week: ' + d.pcw + ')' : ''));
+  if (e.type === 'dbefore' && d.pc != null) parts.push('Portions cooked ' + d.pc + (d.pce ? ' (estimate)' : '') + (d.pcw ? ' (why different from the menu of the week: ' + d.pcw + ')' : ''));
   if (e.type === 'dbefore' && d.pp) for (var ppk in d.pp) { var ppi = eatItem(db, ppk); if (ppi) parts.push(ppi.name + ' for ' + d.pp[ppk] + ' portions'); }
   if (e.type === 'note') (d.parts || []).forEach(function (pt) { var w = []; for (var k in pt.q) { var pit = eatItem(db, k); if (pit) w.push(pt.q[k] + ' ' + pit.unit + ' of ' + pit.name.toLowerCase()); } parts.push('Of which for ' + pt.name + ': ' + w.join(', ')); });
   if (e.type === 'note' && d.days) parts.push('Should last ' + d.days + (d.days === 1 ? ' day' : ' days'));
