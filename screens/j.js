@@ -30,7 +30,7 @@ SCREENS.note = function () {
     /* beta 1.47 (Mauro, 7/12: "apart for another place non si capisce benissimo perché ogni tanto è già fillata"): closed until it is needed;
        the place and the food start empty; once both are chosen, the quantity is estimated from the last notes of the two places */
     fold('noteparts', L('A part for another place') + ((f.parts || []).length ? ': ' + esc(partsText(db, f.parts)) : ''), (f.parts || []).length ? '' : L('Only when the note sends part of it to another place.'),
-      small(L('For example "02 chickens for Chinika House", or a note for two places. The quantities above stay the whole note.')) +
+      small(L('For example "02 chickens for Chinika House", or a note for two places, while the quantities above stay those of the whole note.')) +
       ((f.parts || []).length ? list(f.parts.map(function (pt, i) { return row('', esc(partsText(db, [pt])), pt.est ? L('Estimated from the last notes of the two places. Check it.') : '', '<button class="cyp-btn" data-a="partOff" data-i="' + i + '">Remove</button>'); }).join('')) : '') +
       field(L('Place'), 'pto', '<select id="pto" class="cyp-input" data-a-change="partPick"><option value="">' + L('Choose') + '</option>' + others.map(function (c) { return '<option value="' + c.id + '"' + (f.pto === c.id ? ' selected' : '') + '>' + esc(shown(c.name)) + '</option>'; }).join('') + '</select>') +
       field(L('Food of the part'), 'pit', '<select id="pit" class="cyp-input" data-a-change="partPick"><option value="">' + L('Choose') + '</option>' + stock.filter(function (it) { return eatNum(f.q[it.id]) > 0; }).map(function (it) { return '<option value="' + it.id + '"' + (f.pit === it.id ? ' selected' : '') + '>' + esc(foodName(it)) + ' (' + esc(it.unit) + ')</option>'; }).join('') + '</select>') +
@@ -94,8 +94,8 @@ function countScreen() {
    foods kept in bags or trays also loose (kg of mealie meal, eggs). k: pieces in a chicken (8 if not written; 10 before beta 1.56) or kg in a bag (must be written) */
 var PIECES_IN_CHICKEN = 8;
 function countAlt(it) {
-  if (it.id === 'chk') return { u: 'pieces', label: 'And cut pieces', unit: 'pieces', step: 1, ask: '1 chicken = how many pieces?', def: PIECES_IN_CHICKEN, hint: 'A chicken is cut in 8 pieces. Change it only if this kitchen cuts it differently.' };
-  if (it.unit === 'kg') return { u: 'bags', label: 'And bags', unit: 'bags', step: 1, ask: '1 bag of ' + esc(it.name.toLowerCase()) + ' = about how many kg?', hint: 'Ask the cook, or lift one bag. The app keeps it for next week.' };
+  if (it.id === 'chk') return { u: 'pieces', label: 'And cut pieces', unit: 'pieces', step: 1, ask: '1 chicken = how many pieces?', def: PIECES_IN_CHICKEN, hint: 'A chicken is cut in 8 pieces, so change this only when this kitchen cuts it differently.' };
+  if (it.unit === 'kg') return { u: 'bags', label: 'And bags', unit: 'bags', step: 1, ask: '1 bag of ' + esc(it.name.toLowerCase()) + ' = about how many kg?', hint: 'Ask the cook or lift one bag, and the app keeps the answer for next week.' };
   if (it.unit !== it.use && it.per > 0) return { u: 'loose', label: 'And loose ' + it.use, unit: it.use, step: stepOf(it.use), per: it.per };
   return null;
 }

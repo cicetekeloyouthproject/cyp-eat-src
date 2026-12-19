@@ -185,7 +185,7 @@ with sync_playwright() as pw:
     h = p.query_selector('#cam'); p.evaluate('bgRender()'); h.set_input_files(JPG); p.wait_for_timeout(700)
     dayOpen(p); t = body(p); assert 'New delivery note' in t and 'Reading the photo' in t and 'You can write the note meanwhile' in t and p.locator('main img.photo.rdimg').count() == 1, t[:600]
     p.fill('#nrc', 'Joseph M'); p.locator('main h1').click(); p.wait_for_timeout(3000)
-    dayOpen(p); t = body(p); assert 'Filled in from the photo. Check every number with the paper.' in t and p.input_value('#nno') == '28301' and p.input_value('#q_mm') == '12' and p.input_value('#nrc') == 'Joseph M', t[:700]
+    dayOpen(p); t = body(p); assert 'Filled in from the photo, so check every number with the paper.' in t and p.input_value('#nno') == '28301' and p.input_value('#q_mm') == '12' and p.input_value('#nrc') == 'Joseph M', t[:700]
     assert p.evaluate("document.querySelector('#ncen').selectedOptions[0].textContent") == 'Holy Family'
     shot(p, '21_deliver_check')
     tapt(p, 'Save the note'); p.wait_for_timeout(1200)
@@ -375,7 +375,7 @@ with sync_playwright() as pw:
     p.locator('.step[data-to="menu"]').click(); p.wait_for_timeout(150)
     assert p.locator('main > *').last.inner_text() == "I didn't write the menu" and p.locator('main > .cyp-btn--no[data-a="stepSkip"][data-s="menu"]').count() == 1
     tapt(p, "I didn't write the menu"); p.wait_for_timeout(300)
-    dayOpen(p); t = body(p); assert 'Menu not written on Tue 17 Nov. It can still be added later.' in t and 'Menu not written. You can still add it.' in t and 'Quantities for today' in t, t[:600]
+    dayOpen(p); t = body(p); assert 'Menu not written on Tue 17 Nov. It can still be added later.' in t and 'Menu not written yet, but you can still add it.' in t and 'Quantities for today' in t, t[:600]
     p.locator('.step[data-to="before"]').click(); p.wait_for_timeout(150); assert p.locator('main > *').last.inner_text() == "I didn't count the quantities"
     tapt(p, "I didn't count the quantities"); p.wait_for_timeout(900)
     # a step of a past day left empty is Not done too: the leftovers of Tuesday
@@ -963,7 +963,7 @@ with sync_playwright() as pw:
     dayOpen(p); t = body(p); assert '3 photos to check' in t and 'Check the next photo' in t, t[:700]
     assert 'All the photos to check (3)' in t and p.locator('[data-a="inboxPick"]').count() == 3, t[:900]   # beta 1.47: browse the photos
     tapt(p, 'Check the next photo'); p.wait_for_timeout(1500)
-    dayOpen(p); t = body(p); assert 'New delivery note' in t and 'Check every number with the photo' in t and 'Photo taken on' in t and p.input_value('#nno') == '28301' and p.input_value('#q_mm') == '12' and p.locator('main img.photo.rdimg.rdbig').count() == 1, t[:700]
+    dayOpen(p); t = body(p); assert 'New delivery note' in t and 'check every number with the photo' in t and 'Photo taken on' in t and p.input_value('#nno') == '28301' and p.input_value('#q_mm') == '12' and p.locator('main img.photo.rdimg.rdbig').count() == 1, t[:700]
     shot(p, '37_check_photo')
     # beta 1.47: Previous and Next on the photo
     assert 'Photo 1 of 3' in body(p)

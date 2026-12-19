@@ -105,8 +105,8 @@ function sync() {
     if (!res || !res.ok) {
       /* the PIN those changes were made with is not valid any more: they go once more with the PIN of now (one try, no lock) */
       if (res && res.error === 'pin' && c0 !== S.sess.cred) { qFresh(); S.queue.forEach(function (o) { if (sent[o.id]) o.qcred = S.sess.cred; }); KV.set('queue', S.queue); setTimeout(sync, 200); return; }
-      if (res && (res.error === 'pin' || res.error === 'empty')) { signOut('The PIN has changed. Sign in again.'); }
-      else if (res && res.error === 'locked') S.notice = 'Too many wrong PINs. Wait one minute.';
+      if (res && (res.error === 'pin' || res.error === 'empty')) { signOut('The PIN has changed, so sign in again.'); }
+      else if (res && res.error === 'locked') S.notice = 'Too many wrong PINs, so wait one minute before trying again.';
       /* beta 1.37: any other answer of the database is said, not left as "Sending" for ever */
       else S.syncErr = (res && res.error) || 'no answer';
       bgRender(); return;

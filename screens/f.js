@@ -20,10 +20,10 @@ SCREENS.today = function () {
   if (sk && sk.data.on && sk.data.absent) return out + banner('danger', 'Nobody of the team was at ' + esc(centreName(c)) + ' on ' + dayName(d) + (sk.byName ? ' (' + esc(sk.byName) + ')' : '') + '. This day has no data. It does not count as zero.') + btn('Undo', 'data-a="skip" data-on="0"', 'block');
   if (sk && sk.data.on) out += banner('danger', 'Food not counted on ' + dayName(d) + '. People are counted.') + btn('Undo', 'data-a="skip" data-on="0"') + list(pStep);
   else out += list(
-    stepRow('1', 'Menu of today', noMenu ? 'Menu not written. You can still add it.' : esc(dayMenuText(db, dm)) + (dm.saved ? '' : ' (plan)') + (dm.cook ? ' · Head cook: ' + esc(dm.cook) : ''), 'menu', state(dm.saved, noMenu)) +
-    stepRow('2', 'Quantities for today', b ? esc(qtyLine(db, b.data.q, b.data.u)) + (b.data.pc != null ? ' · ' + plural(b.data.pc, 'portion', 'portions') + ' cooked' + (b.data.pce ? ' (estimate)' : '') : '') : (bDraftHas(c, d) ? 'Started on this ' + devWord() + '. Open it to finish and save.' : (noBefore ? 'Quantities not counted. You can still add them.' : 'Food taken out of the store and the fridge for the meals of today')), 'before', state(b, noBefore)) +
+    stepRow('1', 'Menu of today', noMenu ? 'Menu not written yet, but you can still add it.' : esc(dayMenuText(db, dm)) + (dm.saved ? '' : ' (plan)') + (dm.cook ? ' · Head cook: ' + esc(dm.cook) : ''), 'menu', state(dm.saved, noMenu)) +
+    stepRow('2', 'Quantities for today', b ? esc(qtyLine(db, b.data.q, b.data.u)) + (b.data.pc != null ? ' · ' + plural(b.data.pc, 'portion', 'portions') + ' cooked' + (b.data.pce ? ' (estimate)' : '') : '') : (bDraftHas(c, d) ? 'Started on this ' + devWord() + '. Open it to finish and save.' : (noBefore ? 'Quantities not counted yet, but you can still add them.' : 'Food taken out of the store and the fridge for the meals of today')), 'before', state(b, noBefore)) +
     pStep +
-    (left ? stepRow('4', 'Leftovers', a ? 'Saved' : (noAfter ? 'Leftovers not counted. You can still add them.' : 'Food left at the end of the day'), 'after', state(a, noAfter)) : ''));
+    (left ? stepRow('4', 'Leftovers', a ? 'Saved' : (noAfter ? 'Leftovers not counted yet, but you can still add them.' : 'Food left at the end of the day'), 'after', state(a, noAfter)) : ''));
   /* beta 1.41: on a phone the numbers of the day are closed under their title, label over value (the table of two columns was cut) */
   var u0 = eatDayUse(db, c, d);
   out += phoneFold('day', 'Numbers of ' + dayName(d), u0.plates == null ? '' : plural(u0.plates, 'portion', 'portions'), card(dayFacts(db, c, d, !WIDE.matches), 'data-day'));
@@ -47,7 +47,7 @@ function dayFacts(db, c, d, kv) {
   var all = [['Portions', u.plates == null ? tag('', 'Portions: to do') : u.plates + (u.peopleMissing ? ' (' + plural(u.peopleMissing, 'meal', 'meals') + ' not counted)' : '')]].concat(u.cooked ? [['Cooked for ' + othersWords(db, c, d), u.cooked]] : []).concat(u.staff ? [['Kitchen staff (written apart before 1/12)', u.staff]] : []).concat(rows).concat(lrows).concat(lexp != null && lrows.length && lexp >= 0 ? [['Should be left (menu of the week − ate)', plural(lexp, 'portion', 'portions')]] : []).concat(dayNoteText(db, c, d) ? [['Comment of the day', esc(dayNoteText(db, c, d))]] : []);
   /* on the Daily screen a table; in the overview (kv) label over value, so a phone shows it whole */
   return (kv ? '<dl class="cyp-kv">' + all.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') + '</dl>' : table([[''], ['', 1]], all)) +
-    (!rows.length && !u.skipped ? small(u.hasBefore ? (u.closed ? 'Count the portions to see the amount a portion.' : 'The amount a portion shows after the leftovers.') : 'The amount a portion shows after the quantities for today.') : '');
+    (!rows.length && !u.skipped ? small(u.hasBefore ? (u.closed ? 'Count the portions to see the amount of food in a portion.' : 'The amount a portion shows after the leftovers.') : 'The amount a portion shows after the quantities for today.') : '');
 }
 function notesOfWeek(db, c, d) { var mon = eatMonday(d); return eatNotes(db, mon, eatAddDays(mon, 6), c); }
 /* one quantity row: id, label, unit, value, not counted */

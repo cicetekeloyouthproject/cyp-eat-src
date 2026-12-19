@@ -63,7 +63,7 @@ SCREENS.ovcentre = function () {
     weekNotesCard(db, c, a) + phoneFold('plan', 'Menu of the week and order', '', orderCard(db, c, S.week, wide) + planCard(db, cs, c.id, wide)) + h2('Fridge count') + checkCard(db, c.id, wide);
 };
 /* beta 1.34 (Mauro, 1/12: "che significa not accounted?"): the same words wherever the number is shown */
-var UNACC_TXT = 'Portions cooked and neither eaten nor left (cooked − eaten − left). Above 0: portions gone without a count. Below 0: a count or the portions cooked are wrong.';
+var UNACC_TXT = 'Portions cooked and neither eaten nor left (cooked − eaten − left). Above 0 some portions went without a count, and below 0 a count or the portions cooked are wrong.';
 /* beta 1.39: the fridge of each canteen, this week and the week before: when it was counted and what it found */
 function fridgeCell(a) { return a.fridge ? (a.missing.length ? shortTag(a) : tag('ok', 'Counted ' + WD[eatWeekday(a.fridge)])) : (a.ended ? tag('', 'Not counted') : 'Not yet'); }
 function fridgeCard(db, cs, mon, t, wide) {
@@ -72,7 +72,7 @@ function fridgeCard(db, cs, mon, t, wide) {
   /* on a phone one line for each canteen, the two weeks under its name (a table of three columns did not fit) */
   var body = wide ? table([['Canteen'], ['This week'], ['Last week']], list.map(function (x) { return [ovName(x.c), x.now, x.before]; }), null, { go: list.map(at) })
     : list.map(function (x) { return '<a href="#" class="ovfr" ' + at(x) + '><span class="ovfr__name">' + ovName(x.c) + goIc() + '</span><span class="ovfr__wk"><span class="muted">This week</span> ' + x.now + '</span><span class="ovfr__wk"><span class="muted">Last week</span> ' + x.before + '</span></a>'; }).join('');
-  return card(body) + small('A food is short when it is more than 10% below what was expected. The canteens have no scale. Open a canteen to see each food.');
+  return card(body) + small('Because the canteens have no scale, a food is marked short only when it is more than 10% below what was expected. Open a canteen to see each food.');
 }
 /* beta 1.32: the comments of the days of a canteen in the week shown */
 function weekNotes(db, c, a) { return a.days.map(function (x) { var e = eatGet(db, 'dnote', c.id, x.date, ''); return { date: x.date, t: dayNoteText(db, c.id, x.date), ask: !!(e && e.data.ask), ans: !!(e && e.data.ans) }; }).filter(function (n) { return n.t; }); }
@@ -104,7 +104,7 @@ function noteReadCard(db, c, d) {
   if (!r && S.online && S.sess.mode === 'admin') { S.nr[k] = r = { busy: true }; post({ action: 'note_read', mode: S.sess.mode, cred: S.sess.cred, centre: c.id, date: d }, 90000).then(function (res) { S.nr[k] = res && res.ok ? res : { ok: false, error: res && res.error }; bgRender(); }, function () { S.nr[k] = { ok: false, error: 'net' }; bgRender(); }); }
   var now = eatNoteNow(db, c.id, d), body = '<p class="daynote">“' + esc(n.data.t) + '”' + (n.byName ? ' <span class="small muted">' + esc(n.byName) + '</span>' : '') + '</p>';
   /* beta 1.56: the kitchen asks for a change; Mulenga decides, the office marks it answered */
-  if (n.data.ask) body += '<div class="nrrow" data-ask><div class="nrrow__t"><span class="body-strong">' + askTag({ ask: true, ans: n.data.ans }) + '</span><span class="small muted">' + (n.data.ans ? 'The kitchen has its answer.' : 'Mulenga decides. Tell the kitchen, then mark it here.') + '</span></div>' +
+  if (n.data.ask) body += '<div class="nrrow" data-ask><div class="nrrow__t"><span class="body-strong">' + askTag({ ask: true, ans: n.data.ans }) + '</span><span class="small muted">' + (n.data.ans ? 'The kitchen has its answer.' : 'Mulenga decides, and after you tell the kitchen, mark it here.') + '</span></div>' +
     (S.sess.mode === 'admin' ? btn(n.data.ans ? 'Not answered yet' : 'Mark as answered', 'data-a="askDone" data-id="' + c.id + '" data-d="' + d + '" data-v="' + (n.data.ans ? '0' : '1') + '"') : '') + '</div>';
   if (!r) body += small('Read with internet.');
   else if (r.busy) body += '<p class="muted" aria-live="polite">Reading the comment…</p>';
@@ -276,7 +276,7 @@ SCREENS.overview = function () {
   out += fold('check', 'To check', ck.length ? tag('warn', plural(byC.filter(function (x) { return x.length; }).length, 'canteen', 'canteens')) : 'Nothing', ckHtml);
   var gapRows = cs.map(function (c, i) { var g = accGaps(accs[i]); return g.length ? row('', '<span class="' + placeClass(c.id) + ' ovname"><i class="cyp-swatch"></i>' + esc(shown(c.name)) + '</span>', esc(g.join(' · '))) : ''; }).join('');
   var gapN = cs.filter(function (c, i) { return accGaps(accs[i]).length; }).length;
-  if (gapRows) out += fold('gaps', 'Not written yet', plural(gapN, 'canteen', 'canteens'), '<div data-gaps>' + list(gapRows) + '</div>' + small('Days not written. The food taken out on these days is not explained.'));
+  if (gapRows) out += fold('gaps', 'Not written yet', plural(gapN, 'canteen', 'canteens'), '<div data-gaps>' + list(gapRows) + '</div>' + small('These days are not written, so the food taken out on them is not explained.'));
   out += fold('usage', 'What the counts say', 'the last 4 weeks', usageCard(db, cs, accs, mon, t, wide));
   /* the food of the week, canteen by canteen: what came in, what the menu asked, what was taken out, a portion, the fridge */
   var frows = [], fgo = [], fphone = '';
@@ -300,7 +300,7 @@ SCREENS.overview = function () {
     if (!got.length) return; var avg = got.reduce(function (s, x) { return s + x; }, 0) / got.length;
     prow3.push([esc(it.name)].concat(v.map(function (x) { return x == null ? '–' : (got.length > 1 && x > avg * 1.25 ? tag('warn', useWords(it, x)) : useWords(it, x)); })));
   });
-  if (prow3.length) out += fold('portion', 'A portion, canteen by canteen', '', small('Food taken out for one portion this week. Yellow: a quarter or more above the other canteens.') + card(table([['Food']].concat(cs.map(function (c) { return [esc(shown(c.name)), 1]; })), prow3, null, { dense: true })));
+  if (prow3.length) out += fold('portion', 'A portion, canteen by canteen', '', small('Food taken out for one portion this week, in yellow when it is a quarter or more above the other canteens.') + card(table([['Food']].concat(cs.map(function (c) { return [esc(shown(c.name)), 1]; })), prow3, null, { dense: true })));
   /* the last four weeks */
   var wk = [-21, -14, -7, 0].map(function (o) { return eatAddDays(mon, o); }), trows = [];
   cs.forEach(function (c) {
@@ -463,7 +463,7 @@ function outFlush() {
     post({ action: 'photo_put', mode: mode, cred: cred, id: rec.id, at: rec.at, image: data }, 180000, cfg).then(function (res) {
       OUT.busy = false;
       if (res && res.ok) { outDrop(rec.id); S.online = true; S.inboxAt = 0; outDraw(); return outFlush(); }
-      if (res && res.error === 'pin') return S.sess && S.sess.mode === mode ? signOut('The deliveries PIN has changed. Sign in again.') : outDraw();
+      if (res && res.error === 'pin') return S.sess && S.sess.mode === mode ? signOut('The deliveries PIN has changed, so sign in again.') : outDraw();
       outDraw();
     })['catch'](function () { OUT.busy = false; outDraw(); });
   });
@@ -478,7 +478,7 @@ function outState() {
   return (today ? '<p class="snap-line"><span><strong class="num">' + today + '</strong> ' + (today === 1 ? 'photo' : 'photos') + ' today</span></p>' : '') +
     (n ? '<p class="snap-line snap-wait" data-out="' + n + '">' + ic(OUT.busy ? 'sync' : 'wifioff') + '<span><strong class="num">' + n + '</strong> still to send. ' + (n === 1 ? 'It goes' : 'They go') + ' by ' + (n === 1 ? 'itself' : 'themselves') + ' when there is internet.</span></p>'
       : (today ? '<p class="snap-line snap-sent" data-out="0">' + ic('okc') + '<span>All sent</span></p>' : '')) +
-    (OUT.noKeep && n ? banner('warn', 'This phone cannot keep the photos. Leave the app open until they are sent.') : '') +
+    (OUT.noKeep && n ? banner('warn', 'This phone cannot keep the photos, so leave the app open until they are sent.') : '') +
     (OUT.lost ? banner('danger', plural(OUT.lost, 'photo was', 'photos were') + ' not kept by this phone. Take ' + (OUT.lost === 1 ? 'it' : 'them') + ' again.', 'alert', btn('Close', 'data-a="outLostOk"')) : '');
 }
 SCREENS.snap = function () {
@@ -498,7 +498,7 @@ A.snap = function (el) {
   shrinkPhoto(f, function (url) {
     try { el.value = ''; } catch (e) {}
     S.snapBusy = false;
-    if (!url) { S.notice = 'This photo cannot be opened. Take the photo again.'; errSignal(); return render(); }
+    if (!url) { S.notice = 'This photo cannot be opened, so take the photo again.'; errSignal(); return render(); }
     outAdd(url.split(',')[1], function () { S.snapOk = Date.now(); S.snapThumb = url; okSignal(); render(); });
   });
 };
@@ -627,7 +627,7 @@ function inboxOpen(it) {
     S.inboxOpen = false;
     if (!res || !res.ok) {
       if (res && res.error === 'nofile') { S.inbox = (S.inbox || []).filter(function (x) { return x.photo !== it.photo; }); S.inboxAt = 0; }
-      S.notice = res && res.error === 'nofile' ? 'This photo was already checked.' : 'The photo could not be opened. Try again.'; return render();
+      S.notice = res && res.error === 'nofile' ? 'This photo was already checked.' : 'The photo could not be opened, so try again.'; return render();
     }
     var known = res.read === undefined || res.read || (res.reads || []).length;
     var rd = S.rd = { img: 'data:image/jpeg;base64,' + res.image, data: res.image, state: 'reading', why: '', reads: [], cut: [], t0: Date.now(), id: uid(), i: 0, saved: [], photo: res.photo, inbox: res.photo, at: res.at || '' };
@@ -644,7 +644,7 @@ function inboxOpen(it) {
       clearInterval(S.rdTick); S.rdTick = setInterval(function () { var el = document.getElementById('rdsec'); if (el && S.rd === rd && rd.state === 'reading') el.textContent = Math.round((Date.now() - rd.t0) / 1000); else if (rd.state !== 'reading') clearInterval(S.rdTick); }, 1000);
     }
     inboxPrefetch();
-  })['catch'](function () { S.inboxOpen = false; S.notice = 'The photo could not be opened. Try again.'; render(); });
+  })['catch'](function () { S.inboxOpen = false; S.notice = 'The photo could not be opened, so try again.'; render(); });
 }
 /* beta 1.24 (comment of Mauro, 1/12: "quando c'è una foto da fare check, ma questa è una copia, dovrebbe esserci un opzione per
    rimuoverla in quanto già uppata"): when the number on the form is a note already saved, the form says the photo is probably a copy and
@@ -663,7 +663,7 @@ A.inboxDropDo = function () {
   var f = S.f, rd = S.rd; closeModal(); if (!rd || !rd.inbox || f.rdId !== rd.id) return;
   inboxDone(rd.inbox, true); S.rd = null;
   if (S.sess.mode === 'delivery') { S.dv = { step: 'start' }; go('deliver'); } else go('deliveries');
-  S.good = 'Photo taken off the list. It stays on Drive.'; render();
+  S.good = 'Photo taken off the list, but it stays on Drive.'; render();
 };
 
 /* ===== beta 1.16: the language of the delivery note written by hand (Mauro, 30/11: English and Bemba, with the flag of Zambia) =====
@@ -680,7 +680,7 @@ var BEM = {
   'Choose': 'Saleni',
   'What is on the note': 'Ifyalembwa pa delivery note',
   'A part for another place': 'Ifyakulya fimo fya ncende imbi',
-  'For example "02 chickens for Chinika House". The quantities above stay the whole note.': 'Ica kumwenako: "02 chickens for Chinika House". Pa muulu lembeni ubwingi bwonse ubwa delivery note.',
+  'For example "02 chickens for Chinika House", while the quantities above stay those of the whole note.': 'Ica kumwenako: "02 chickens for Chinika House". Pa muulu lembeni ubwingi bwonse ubwa delivery note.',
   'Place': 'Incende',
   'Food of the part': 'Ifyakulya',
   'Quantity of the part': 'Ubwingi',
@@ -717,7 +717,7 @@ A.photo = function (el) {
   S.dv = { step: 'reading' }; render();
   shrinkPhoto(f, function (url) {
     try { el.value = ''; } catch (e) {}
-    if (!url) return dvError('Not read', 'This photo cannot be opened. Take the photo again.', false);
+    if (!url) return dvError('Not read', 'This photo cannot be opened, so take the photo again.', false);
     var rd = S.rd = { img: url, data: url.split(',')[1], state: navigator.onLine ? 'reading' : 'offline', t0: Date.now(), id: uid(), i: 0, saved: [] };
     S.dv = { step: 'start' }; S.dvBack = null; S.notePre = null; S.noteNo = ''; go('note'); S.f.rdId = rd.id; render(); rdRead(rd);
   });
@@ -726,7 +726,7 @@ function rdRead(rd) {
   if (rd.state === 'offline') return;
   clearInterval(S.rdTick); S.rdTick = setInterval(function () { var el = document.getElementById('rdsec'); if (el && S.rd === rd && rd.state === 'reading') el.textContent = Math.round((Date.now() - rd.t0) / 1000); else if (rd.state !== 'reading') clearInterval(S.rdTick); }, 1000);
   post({ action: 'read', mode: S.sess.mode, cred: S.sess.cred, image: rd.data }, 90000).then(function (res) {
-    if (res && res.error === 'pin') return signOut('The deliveries PIN has changed. Sign in again.');
+    if (res && res.error === 'pin') return signOut('The deliveries PIN has changed, so sign in again.');
     if (res && res.photo) rd.photo = res.photo;
     var all = res && res.ok ? (res.reads || [res.read || {}]) : [];
     var rk = rdKeep(all); rd.reads = rk.reads; rd.cut = rk.cut;
@@ -784,9 +784,9 @@ function rdBox(f) {
       '<span class="small num">' + (S.inboxOpen ? 'Opening…' : 'Photo ' + (inboxAt() + 1) + ' of ' + nl) + '</span>' +
       btn('Next', 'data-a="inboxStep" data-d="1"' + (S.inboxOpen ? ' disabled' : '')) + '</div>' : '');
   if (rd.state === 'reading') return img + '<p role="status" class="small">Reading the photo… <strong class="num" id="rdsec">' + Math.round((Date.now() - rd.t0) / 1000) + '</strong> s. You can write the note meanwhile.</p>';
-  if (rd.state === 'offline') return img + banner('warn', 'No internet. Write the note by hand. The photo is not sent.');
+  if (rd.state === 'offline') return img + banner('warn', 'There is no internet, so write the note by hand; the photo is not sent.');
   if (rd.state === 'failed') return img + banner('warn', 'The photo could not be read (' + esc(rd.why) + '). Write the note here' + (rd.photo ? '. The photo stays with it.' : '.'));
-  return img + banner('warn', (rd.inbox ? 'Filled in from the photo. Check every number with the photo.' : 'Filled in from the photo. Check every number with the paper.') + readerWeak() + ((rd.cut || []).length ? ' Note ' + rd.cut.map(esc).join(', ') + ' is cut at the edge of the photo and is left out. Save it from its own photo.' : '') + (rd.reads.length > rd.i + 1 ? ' The photo has ' + rd.reads.length + ' notes. The next one opens after you save this one.' : ''));
+  return img + banner('warn', (rd.inbox ? 'Filled in from the photo, so check every number with the photo.' : 'Filled in from the photo, so check every number with the paper.') + readerWeak() + ((rd.cut || []).length ? ' Note ' + rd.cut.map(esc).join(', ') + ' is cut at the edge of the photo and is left out. Save it from its own photo.' : '') + (rd.reads.length > rd.i + 1 ? ' The photo has ' + rd.reads.length + ' notes. The next one opens after you save this one.' : ''));
 }
 A.dvRetry = function () { if (S.dv && S.dv.data) dvRead(); };
 A.say = function () { try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance('The photo says: ' + S.dv.sentence + ' Is this correct?'); u.lang = 'en-GB'; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) {} };
@@ -839,40 +839,40 @@ A.planPhoto = function (el) {
   S.pl = { step: 'reading' }; render();
   shrinkPhoto(f, function (url) {
     try { el.value = ''; } catch (e) {}
-    if (!url) { S.pl = { step: 'error', msg: 'This photo cannot be opened. Take the photo again.' }; return render(); }
+    if (!url) { S.pl = { step: 'error', msg: 'This photo cannot be opened, so take the photo again.' }; return render(); }
     S.pl = { step: 'reading', img: url, t0: Date.now() }; render(); plRead(url.split(',')[1]);
   });
 };
 function plRead(data) {
   var img = S.pl.img;
   function fail(msg) { S.pl = { step: 'error', msg: msg, img: img }; render(); }
-  if (!navigator.onLine) return fail('The photo is read on the internet. Try again with internet, or write the menu of the week here.');
+  if (!navigator.onLine) return fail('The photo is read on the internet, so try again when you have internet, or write the menu of the week here.');
   clearInterval(S.dvTick); S.dvTick = setInterval(function () { var el = document.getElementById('rsec'); if (el && S.pl && S.pl.t0) el.textContent = Math.round((Date.now() - S.pl.t0) / 1000); else clearInterval(S.dvTick); }, 1000);
   post({ action: 'read', kind: 'plan', mode: S.sess.mode, cred: S.sess.cred, image: data }, 90000).then(function (res) {
     if (!res || !res.ok) {
       var e = res && res.error; S.f.plPhoto = res && res.photo || S.f.plPhoto;
-      if (e === 'pin') return signOut('The PIN has changed. Sign in again.');
-      return fail(e === 'no_reader' || e === 'reader_key' ? 'The photo reader is not set up. Write the menu of the week here, or tell the office.' : (e === 'reader_busy' ? 'The photo reader is busy. Wait one minute and try again, or write the menu of the week here.' : 'The photo could not be read. Take it again, flat, with the whole paper, or write the menu of the week here.') + (res && res.detail ? ' (' + String(res.detail).slice(0, 80) + ')' : ''));
+      if (e === 'pin') return signOut('The PIN has changed, so sign in again.');
+      return fail(e === 'no_reader' || e === 'reader_key' ? 'The photo reader is not set up, so write the menu of the week here or tell the office.' : (e === 'reader_busy' ? 'The photo reader is busy, so wait one minute and try again, or write the menu of the week here.' : 'The photo could not be read, so take it again flat with the whole paper in it, or write the menu of the week here.') + (res && res.detail ? ' (' + String(res.detail).slice(0, 80) + ')' : ''));
     }
     var r = res.plan || {};
-    if (!r.clear) return fail('No menu of the week in the photo. Take it again, flat, with the whole paper, or write the menu of the week here.');
+    if (!r.clear) return fail('There is no menu of the week in the photo, so take it again flat with the whole paper in it, or write the menu of the week here.');
     var mon = eatMonday(todayStr());
     if (S.sess.mode !== 'entry' && r.centre) S.f.plc = r.centre;
     if (r.week && r.week >= eatAddDays(mon, -7) && r.week <= eatAddDays(mon, 7)) S.f.plw = r.week;
     var c = plCentre(), old = c ? eatGet(view(), 'plan', c, S.f.plw, '') : null;
     plFill(r); S.f.plPhoto = res.photo || ''; S.f.plOld = !!old;
     S.pl = { step: 'form', read: true, img: img }; render();
-  }).catch(function (err) { fail(String(err && err.message) === 'timeout' ? 'The photo reader took too long. Try again, or write the menu of the week here.' : 'The photo could not be sent. Try again, or write the menu of the week here.'); });
+  }).catch(function (err) { fail(String(err && err.message) === 'timeout' ? 'The photo reader took too long, so try again or write the menu of the week here.' : 'The photo could not be sent, so try again or write the menu of the week here.'); });
 }
 A.hideNotice = function () { S.notice = ''; render(); };
 function openWithLink(text) {
   var cfg = parseLink(text);
-  if (!cfg) { S.msg = 'This is not the CYP EAT link. Copy the whole link from the message.'; return render(); }
+  if (!cfg) { S.msg = 'This is not the CYP EAT link, so copy the whole link from the message.'; return render(); }
   useLink(cfg); S.msg = ''; S.f = {}; readLink(); S.scr = 'signin'; render();
   hello().then(function (res) { if (res && res.empty) { S.scr = 'setup'; S.f = {}; } render(); });
 }
 A.linkOpen = function () { openWithLink(S.f.lk); };
-A.linkClip = function () { navigator.clipboard.readText().then(function (t) { S.f.lk = t; openWithLink(t); }, function () { S.msg = 'The phone did not let CYP EAT read the copied link. Paste it in the box.'; render(); }); };
+A.linkClip = function () { navigator.clipboard.readText().then(function (t) { S.f.lk = t; openWithLink(t); }, function () { S.msg = 'The phone did not let CYP EAT read the copied link, so paste it in the box.'; render(); }); };
 A.install = function () { if (!S.installEvt) return; var ev = S.installEvt; ev.prompt(); S.installEvt = null; if (S.modal) closeModal(); ev.userChoice.then(function (r) { if (r && r.outcome === 'accepted') KV.set('installed', true); render(); }, function () {}); };
 A.installNo = function () { KV.set('installNo', true); if (S.modal) closeModal(); render(); };
 A.installOpen = function () { S.instAuto = false; openModal(installModal); };
@@ -886,8 +886,8 @@ A.setupSave = function () {
   post({ action: 'setup', entry: { salt: es, cred: credOf(es, f.p1) }, admin: { salt: as, cred: credOf(as, f.p3) } }).then(function (res) {
     S.busy = false;
     if (!res || !res.ok) { S.msg = res && res.error === 'not_empty' ? 'The PINs are already set.' : 'Not saved. Try again.'; return render(); }
-    return hello().then(function () { S.f = {}; S.msg = ''; S.good = 'PINs saved. Sign in with the overview PIN and add the names.'; S.scr = 'signin'; render(); });
-  }).catch(function () { S.busy = false; S.msg = 'No internet. The first use needs internet.'; render(); });
+    return hello().then(function () { S.f = {}; S.msg = ''; S.good = 'PINs saved, so now sign in with the overview PIN and add the names.'; S.scr = 'signin'; render(); });
+  }).catch(function () { S.busy = false; S.msg = 'There is no internet, and the first use needs it.'; render(); });
 };
 A.mode = function (el) { S.pinMode = el.getAttribute('data-m'); S.pin = ''; S.msg = ''; S.scr = 'pin'; render(); };
 A.key = function (el) {
@@ -905,7 +905,7 @@ A.key = function (el) {
     enterAs();
     post({ action: 'login', mode: mode, cred: cred }).then(function (res) {
       S.online = true;
-      if (res && !res.ok && res.error === 'pin' && S.sess && S.sess.cred === cred) { delete S.verif[mode]; KV.set('verif', S.verif); signOut('This PIN has changed. Type the new PIN.'); }
+      if (res && !res.ok && res.error === 'pin' && S.sess && S.sess.cred === cred) { delete S.verif[mode]; KV.set('verif', S.verif); signOut('This PIN has changed, so type the new PIN.'); }
     })['catch'](function () { S.online = false; });
     return;
   }
@@ -913,11 +913,11 @@ A.key = function (el) {
   post({ action: 'login', mode: mode, cred: cred }).then(function (res) {
     S.busy = false; S.online = true;
     if (res && res.ok) return enterAs();
-    S.pin = ''; S.msg = res && res.error === 'locked' ? 'Too many wrong PINs. Wait one minute.' : 'Wrong PIN. Try again.'; errSignal(); render();
+    S.pin = ''; S.msg = res && res.error === 'locked' ? 'Too many wrong PINs, so wait one minute before trying again.' : 'Wrong PIN. Try again.'; errSignal(); render();
   }).catch(function () {
     S.busy = false; S.online = false;
     if (S.verif[mode] && S.verif[mode] === sha256('v:' + cred)) return enterAs();
-    S.pin = ''; S.msg = S.verif[mode] ? 'Wrong PIN. Try again.' : 'No internet. The first time on this phone needs internet.'; errSignal(); render();
+    S.pin = ''; S.msg = S.verif[mode] ? 'Wrong PIN. Try again.' : 'There is no internet, and the first time on this phone needs it.'; errSignal(); render();
   });
 };
 function remember() { KV.set('sess', S.sess); KV.set('me', { nid: S.sess.nid, name: S.sess.name, centre: S.sess.centre }); }
@@ -1152,7 +1152,7 @@ A.noteSave = function () {
 /* beta 1.47 (Mauro, 7/12: "mi riporta in alto e devo tornare giù e premere una seconda volta: dovrebbe uscire un prompt"): a sheet asks */
 A.noteOff = function () {
   var no = S.f.orig; openModal(function () {
-    return sheet('offt', L('Remove note ') + esc(no) + '?', '<p>' + L('The note and its quantities leave the app. The paper note does not change.') + '</p>',
+    return sheet('offt', L('Remove note ') + esc(no) + '?', '<p>' + L('The note and its quantities leave the app, while the paper note does not change.') + '</p>',
       '<div class="two">' + btn(L('Keep it'), 'data-a="modalClose"') + btn(L('Yes, remove it'), 'data-a="noteOffDo"', 'danger') + '</div>'); });
 };
 A.noteOffDo = function () {

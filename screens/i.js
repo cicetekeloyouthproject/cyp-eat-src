@@ -23,7 +23,7 @@ SCREENS.after = function () {
     dayNoteCard() + byFoodCard(db, b) +
     /* beta 1.34 (Michelle, Luigi 1/12): the portions given to eat today are not wasted */
     fold('gv', 'Portions given away', eatNum(S.f.q.gv) > 0 ? plural(Math.round(eatNum(S.f.q.gv)), 'portion', 'portions') : '', card(qRow('gv', 'Of these, given away today', 'portions', S.f.q.gv, undefined, 1) +
-      small('To the children or the night guard, for example. They count as eaten.')), true) +
+      small('Portions given to the children or the night guard, for example, count as eaten.')), true) +
     fold('food', 'Food a portion', '', '<div class="cyp-card" id="bal">' + balanceHtml() + '</div>', true) +
     btn('Save', 'data-a="saveAfter"', 'primary block') + skipBtn('after');
 };
@@ -50,7 +50,7 @@ function dayNoteCard() {
     small('The office reads it with the numbers of the day.') +
     /* beta 1.56 (Mauro, 14/12: "variante leggera", no new button): who writes the Daily ticks it for the head cook; Mulenga decides */
     choice('', [{ l: 'The kitchen asks for a change', on: !!S.f.ask, at: 'data-a="dnAsk"' }], { many: true, aria: 'The kitchen asks for a change' }) +
-    (S.f.ask ? small('Write what the kitchen asks: more or less of a food, another day. The office sees it and Mulenga decides.') : ''));
+    (S.f.ask ? small('Write what the kitchen asks, such as more or less of a food or another day, so the office sees it and Mulenga decides.') : ''));
 }
 function dayNoteAsk(db, c, d) { var n = eatGet(db, 'dnote', c, d, ''); return !!(n && n.data && n.data.t && n.data.ask); }
 function dayNoteText(db, c, d) { var n = eatGet(db, 'dnote', c, d, ''); return n && n.data && n.data.t ? n.data.t : ''; }
@@ -87,7 +87,7 @@ function leftFoods(db, b) {
 }
 function byFoodCard(db, b) {
   var its = leftFoods(db, b); if (its.length < 2) return '';
-  return card(choice('', [{ l: 'The foods left were not the same. Write each food', on: !!S.f.byFood, at: 'data-a="byFood"' }], { many: true, aria: 'Portions remained of each food' }) +
+  return card(choice('', [{ l: 'The foods left were not the same, so write each food', on: !!S.f.byFood, at: 'data-a="byFood"' }], { many: true, aria: 'Portions remained of each food' }) +
     (S.f.byFood ? its.map(function (it) { return qRow('pf_' + it.id, foodWord(it), 'portions', S.f.q['pf_' + it.id], undefined, 1).replace('placeholder="0"', 'placeholder="' + (eatNum(S.f.q.pr) == null ? 0 : Math.round(eatNum(S.f.q.pr))) + '"'); }).join('') +
       small('Example: 10 nshima, 6 fish, 30 pork. An empty food (grey) takes the portions remained above.') : ''));
 }
@@ -165,7 +165,7 @@ function ppCard(db) {
   return card(h3('Different foods for some people') + '<p class="small muted">Some had one food and some another (pork, and chicken for who does not eat pork). Write the portions of each food. Leave empty a food that every portion had.</p>' +
     ids.map(function (id) { return qRow('pp_' + id, 'Portions with ' + eatItem(db, id).name.toLowerCase(), 'portions', S.f.q['pp_' + id], undefined, 1); }).join(''));
 }
-var COOKED_HELP = 'Count every portion cooked today: every meal, supper, the kitchen staff and food cooked for others. If the cook does not know the exact number, write the number the cook expects and tick An estimate.';
+var COOKED_HELP = 'Count every portion cooked today, for every meal, the supper, the kitchen staff and the food cooked for others. When the cook does not know the exact number, write the number the cook expects and tick An estimate.';
 /* beta 1.58 (Giovanni, Minsundu 11 and 14/12: "Chris doesn't know how many portions to cook", "doesn't have a precise number of people
    expected at lunch", "140: an estimated number"): the portions usually eaten on this day of the week, a button to take that number,
    and a tick for a number that is an estimate (shown as such to the office) */

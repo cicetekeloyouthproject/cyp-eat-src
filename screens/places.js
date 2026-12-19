@@ -6,7 +6,7 @@ function placesCard(db) {
 }
 function readerCard() {
   return card('<p>' + (S.reader ? tag('ok', 'On') + ' The photos of the delivery notes are read by ' + esc(S.readerWho || 'the photo reader') + '.' : tag('warn', 'Not set') + ' Without it, the deliveries person cannot save the photos.') + '</p>' +
-    small('A Claude key (console.anthropic.com, API keys, starts with sk-ant-) or a Gemini key (aistudio.google.com, Get API key). With both, Gemini reads when Claude is busy. The key goes only to the Google script.') +
+    small('A Claude key (console.anthropic.com, API keys, starts with sk-ant-) or a Gemini key (aistudio.google.com, Get API key). With both, Gemini reads when Claude is busy, and the key goes only to the Google script.') +
     field(S.reader ? 'New key' : 'Key', 'rk', '<input id="rk" class="cyp-input" type="password" autocomplete="off" data-f="rk" value="' + esc(S.f.rk || '') + '">') +
     btn('Save the key', 'data-a="readerKey"', 'primary'));
 }

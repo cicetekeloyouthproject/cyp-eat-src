@@ -280,7 +280,7 @@ function chartSheet(db) {
   var sh = { name: 'Charts', head: ['CYP EAT: the canteens in three charts, ' + dayName(t)], rows: [], bold: {}, plain: true, widths: [30, 14, 14, 14, 14, 14, 14, 14], charts: [] };
   function push(r, b) { if (b) sh.bold[sh.rows.length + 1] = 1; sh.rows.push(r); return sh.rows.length; }   /* the sheet row (0 = head) of the row pushed */
   function hex(c) { return XL_HEX[c.id] || '8A94A6'; }
-  push(['Each chart shows the table above it. Details are in the sheets Analysis, Portions a day and Store check by week.']);
+  push(['Each chart shows the table above it, and the details are in the sheets Analysis, Portions a day and Store check by week.']);
   push(['']);
   function block(title, answer, how, head, rows, k) {
     push([title], true); if (answer) push([answer]); push([how]);

@@ -68,9 +68,9 @@ function planCard(db, cs, sel, wide) {
     for (var o in (x.k.day.o || {})) ppl.push([dayName(x.date), 'For ' + esc(o), nf(x.k.day.o[o]), 'not counted', '–']);
     x.k.food.forEach(function (f) { var it = eatItem(db, f.id); food.push([dayName(x.date), esc(it.name) + ' (' + esc(it.unit) + ')', f.plan == null ? 'not in the menu of the week' : fmt(f.plan), !f.before ? 'no count' : (f.out == null ? 'not counted' : fmt(f.out)), f.diff == null ? '–' : (f.diff > 0 ? tag('warn', sg(f.diff)) : sg(f.diff))]); });
   });
-  return card(h3('Menu of the week') + small('Lunch is counted. Dinner and the other places take the number of the menu of the week.') +
+  return card(h3('Menu of the week') + small('Lunch is counted, while dinner and the other places take the number of the menu of the week.') +
     (ppl.length ? (wide ? table([['Day'], ['Meal'], ['Menu', 1], ['Counted', 1], ['Difference', 1]], ppl, null, { dense: true }) : list(pr.join(''))) : '<p class="muted">No day of the menu of the week yet.</p>') +
-    h3('Food: menu of the week and taken out') + small('Taken out: quantities written in the morning. Food taken out above the menu of the week should come back as leftovers.') +
+    h3('Food: menu of the week and taken out') + small('Taken out means the quantities written in the morning, and food taken out above the menu of the week should come back as leftovers.') +
     (food.length ? (wide ? table([['Day'], ['Food'], ['Menu', 1], ['Taken out', 1], ['Difference', 1]], food, null, { dense: true }) : list(fr.join(''))) : '<p class="muted">No food in the menu of the week or in the counts yet.</p>'), 'data-plan');
 }
 /* what opens one centre: the whole row, band or table row, with chevron-right (design system of 24/11, no Open button) */
@@ -301,7 +301,7 @@ SCREENS.settings = function () {
             var k = 'fx_' + c.id + '_' + m, fx = c.fixed && c.fixed[m] ? c.fixed[m] : '', val = S.f[k] != null ? S.f[k] : fx;
             return '<div class="cyp-field"><label for="' + k + '">' + m + ': ' + (fx ? 'always ' + fx + ' portions, not counted' : 'counted by tapping') + '</label><div class="inl"><input id="' + k + '" class="cyp-input num" type="text" inputmode="numeric" aria-label="' + m + ' at ' + esc(shown(c.name)) + ': fixed number of portions, empty when counted" data-f="' + k + '" value="' + esc(String(val)) + '">' + btn('Save', 'data-a="fixSave" data-id="' + c.id + '" data-m="' + m + '"') + '</div></div>';
           }).join('') +
-          small('With a number, the meal always has that many portions and nobody counts it. Empty, the portions are counted by tapping.') +
+          small('When a number is written here, the meal always has that many portions and nobody counts it; when the box is empty, the portions are counted by tapping.') +
           choice('', [{ l: 'Leftovers at the end of the day: ' + (c.left ? 'counted' : 'not counted'), on: !!c.left, at: 'data-a="cleft" data-id="' + c.id + '"' }], { many: true, aria: 'Leftovers' }) +
           /* beta 1.46: "Dinner is cooked with the leftovers of lunch" taken out: since beta 1.43 the leftovers are counted after dinner */
           ((c.groups || []).length ? small('Also eat here (counted apart):') + list(c.groups.map(function (g) { return row('', esc(g), '', '<button class="cyp-btn cyp-btn--danger" data-a="grpOff" data-id="' + c.id + '" data-g="' + esc(g) + '" aria-label="Remove ' + esc(g) + '">Remove</button>'); }).join('')) : small('Also eat here (counted apart): nobody')) +
@@ -309,7 +309,7 @@ SCREENS.settings = function () {
       }).join('');
     },
     food: function () {
-      return card(h3('How each food is counted in the store') + small('In its own unit (kg, chicken, egg), or by bag, tray, can, pack or piece, with how much is in one. Leftovers are in portions. Empty: the size of a portion comes from the menu of the week (a chicken: 8 portions).') + db.items.map(function (it) {
+      return card(h3('How each food is counted in the store') + small('Write it in its own unit (kg, chicken, egg), or by bag, tray, can, pack or piece with how much is in one. Leftovers are in portions, and when this is empty the size of a portion comes from the menu of the week (a chicken is 8 portions).') + db.items.map(function (it) {
         var un = S.f['un_' + it.id] || it.unit, pack = un !== it.use, per = S.f['pe_' + it.id] != null ? S.f['pe_' + it.id] : (it.unit === un && it.per ? it.per : '');
         return '<div class="qrow rowform">' + field(esc(it.name) + ': counted in', 'un_' + it.id, '<select id="un_' + it.id + '" class="cyp-input" data-a-change="unitSel" data-id="' + it.id + '">' + [it.use].concat(EAT_PACKS.filter(function (u) { return u !== it.use && (u !== 'pieces' || it.use === 'kg'); })).map(function (u) { return '<option value="' + u + '"' + (u === un ? ' selected' : '') + '>' + esc(unitOne(u)) + '</option>'; }).join('') + '</select>') +
           (pack ? field('1 ' + esc(unitOne(un)) + ' = (' + esc(it.use) + ')', 'pe_' + it.id, '<input id="pe_' + it.id + '" class="cyp-input num" type="text" inputmode="decimal" value="' + esc(String(per)) + '" data-f="pe_' + it.id + '">') : '') +
@@ -319,13 +319,13 @@ SCREENS.settings = function () {
     places: function () { return placesCard(db); },
     pins: function () {
       return card(h3('PINs') + btn('Change the data entry PIN', 'data-a="pinChange" data-w="entry"') + btn('Change the overview PIN', 'data-a="pinChange" data-w="admin"') + btn(db.settings && db.settings.delivery ? 'Change the deliveries PIN' : 'Set the deliveries PIN', 'data-a="pinChange" data-w="delivery"') + small('Deliveries: the person who brings the food takes a photo of each delivery note.')) +
-        card(h3('Link to the app') + btn('Copy the link', 'data-a="copyLink"') + small('Everyone gets the same link. The PIN decides what opens: data entry, deliveries or overview. Send the link and the PIN in two messages.'));
+        card(h3('Link to the app') + btn('Copy the link', 'data-a="copyLink"') + small('Everyone gets the same link, and the PIN decides whether it opens data entry, deliveries or the overview. Send the link and the PIN in two separate messages.'));
     },
     reader: function () {
       /* beta 1.47: what the reader is told besides the photo: the last notes of each place and the corrections of the office */
       var ls = eatReaderLessons(db), kn = eatReaderKnow(db);
       return readerCard() + card(h3('What the reader has learned') +
-        small('Each note saved from a photo keeps what the reader read. When the office corrects a note, the reader gets the mistake with the next photo.') +
+        small('Each note saved from a photo keeps what the reader read, so when the office corrects a note, the reader gets the mistake with the next photo.') +
         readerScore(db) +
         (ls.length ? h3('Mistakes it is told about') + list(ls.map(function (l) { return row('', esc(l.charAt(0).toUpperCase() + l.slice(1)), ''); }).join('')) : '<p class="muted">No corrections yet.</p>') +
         small('Each new photo goes with the last 2 photos read wrong and their right answer.') +
@@ -335,7 +335,7 @@ SCREENS.settings = function () {
       var b = S.backup || {};
       return card('<p>' + (b.on ? tag('ok', 'On') : tag('warn', 'Not started')) + ' Every night at about 2:00, Ndola time, a copy of the database goes to the Drive folder "CYP EAT backups".</p>' +
         '<p class="body-strong">' + (b.last ? 'Last backup: ' + esc(localTime(b.last)) : 'No backup yet.') + '</p>' +
-        small('The photos of the delivery notes are already on Drive. A copy is also saved at the first change of each day.'));
+        small('The photos of the delivery notes are already on Drive, and a copy is also saved at the first change of each day.'));
     },
     remove: function () { return removeDayCard(db); },
     comments: function () { return commentsCard(db); },
@@ -352,7 +352,7 @@ SCREENS.settings = function () {
 function cmDock() { return S.modal === commentModal && WIDE.matches; }
 function commentModal() {
   return (WIDE.matches ? function (h) { return h.replace('class="cyp-sheet-layer" role="dialog" aria-modal="true"', 'class="cyp-sheet-layer cmdock" role="dialog" aria-modal="false"'); } : function (h) { return h; })(sheet('cmt', 'Comment', (S.f.con ? '<p class="small muted">On the screen:</p><p class="cmon" data-cmon>' + esc(S.f.con) + '</p>' : '') +
-    (WIDE.matches ? small('The page stays open beside this panel. To comment on another part, tap the comment button again.') : '') + field('Your comment', 'ct', '<textarea id="ct" class="cyp-input" data-f="ct" data-focus>' + esc(S.f.ct || '') + '</textarea>') +
+    (WIDE.matches ? small('The page stays open beside this panel, so to comment on another part, tap the comment button again.') : '') + field('Your comment', 'ct', '<textarea id="ct" class="cyp-input" data-f="ct" data-focus>' + esc(S.f.ct || '') + '</textarea>') +
     (S.sess && S.sess.mode === 'admin' ? field('Your name', 'cn', '<input id="cn" class="cyp-input" data-f="cn" value="' + esc(S.f.cn || KV.get('cname', '')) + '">') : ''),
     btn('Save the comment', 'data-a="commentSave"', 'primary block')));
 }

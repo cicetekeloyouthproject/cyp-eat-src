@@ -38,12 +38,12 @@ function homeTodo(db, cs, t) {
     db.entries.forEach(function (e) {
       if (e.del || e.type !== 'dnote' || e.centre !== c.id || !e.data.t || !e.data.ask || e.data.ans || e.date < eatAddDays(t, -28)) return;
       var words = e.data.t.length > 140 ? e.data.t.slice(0, 137) + '…' : e.data.t;
-      out.push([2, c, tag('warn', 'Request'), 'The kitchen asks for a change (' + hmDay(e.date) + '): “' + esc(words) + '”', 'Mulenga decides. Then mark it as answered.', 'data-a="ovDay" data-id="' + c.id + '" data-d="' + e.date + '"']);
+      out.push([2, c, tag('warn', 'Request'), 'The kitchen asks for a change (' + hmDay(e.date) + '): “' + esc(words) + '”', 'Mulenga decides, and then you mark it as answered.', 'data-a="ovDay" data-id="' + c.id + '" data-d="' + e.date + '"']);
     });
   });
   if (inboxCount()) out.push([1, null, tag('warn', 'Photos'), plural(inboxCount(), 'photo', 'photos') + ' of delivery notes to check.', 'Open them and save the notes.', 'data-a="go" data-to="deliveries"']);
   var gaps = eatNoteGaps(db);
-  if (gaps.length) out.push([2, null, tag('', 'Notes'), 'Some delivery note numbers were skipped: ' + esc(gapsText(gaps)) + '. Check them.', 'Find the paper notes and save them, or ask why the numbers are missing.', 'data-a="go" data-to="deliveries"']);
+  if (gaps.length) out.push([2, null, tag('', 'Notes'), 'Some delivery note numbers were skipped: ' + esc(gapsText(gaps)) + '. Check them.', 'Find the paper notes of these days and save them, or ask the canteen why the numbers are missing.', 'data-a="go" data-to="deliveries"']);
   return out.sort(function (x, y) { return x[0] - y[0]; });
 }
 function homeTodoHtml(db, cs, t) {
@@ -140,7 +140,7 @@ function chartLeft(cs, sum) {
     return '<div class="hmlrow"><div class="hmwd__head">' + hmName(x.c) + '<span class="small muted">' + nf(x.l.cooked) + ' portions cooked · ' + plural(x.l.days, 'day', 'days') + '</span></div>' +
       bar(x.left, 'hmlb--left', 'Left over', nf(x.l.left) + ' portions, kept for another day') + bar(x.una, 'hmlb--una', 'Not accounted', nf(x.l.unacc) + ' portions. ' + days(x.l)) + '</div>';
   }).join('') + '<div class="hmleg"><span class="hmkey"><i class="hmlb--left"></i>Left over</span><span class="hmkey"><i class="hmlb--una"></i>Not accounted (cooked − eaten − left)</span><span class="hmkey"><i class="hmkey__m"></i>Margin 5%</span></div>',
-    'Portions only, on the days with cooked, eaten and left written. Not accounted: portions cooked that nobody counted as eaten or left. Counting by hand loses a few portions in a hundred. Above 5%, ask the canteen.');
+    'The chart counts portions only, on the days when cooked, eaten and left are all written. Portions not accounted are those cooked that nobody counted as eaten or left; counting by hand loses a few in a hundred, so ask the canteen when they pass 5%.');
 }
 /* 4. food traced. beta 1.55 (Mauro, 9/12: "spiega quello che c'è nel grafico ... com'è stata fatta questa stima? quanto è affidabile? mettiamo
    pure le quantità: 1.5 kg di pesce non è tantissimo, ma 50 kg di maiale sì"): each food with its quantities, the estimate explained */
@@ -161,7 +161,7 @@ function chartTraced(db, cs, sum) {
   return hmChart('traced', 'Food traced: ' + hmKind(hmSel() === 'hol'), esc(findTraced(db, cs, sum)), rows + '<div class="hmleg"><span class="hmkey"><i class="hmmeter__a"></i>Written: taken out for cooking, or still in the fridge</span><span class="hmkey"><i class="hmmeter__b"></i>Maybe used on the days not written (estimate)</span><span class="hmkey"><i class="hmkey__m"></i>90%</span></div>',
     'Between the first and the last weekly stock count of the ' + hmKind(hmSel() === 'hol') + ', the share of the food that came in written as taken out for cooking or still in the fridge. Came in = fridge at the first count plus deliveries. A week counts as the kind of most of its days from Monday to Friday. The rest is not traced. ' +
     'Light part: food the canteen may have used on the days with nothing written (weekends, days not counted), from its usual number of meals. ' +
-    'It is an upper limit, wider when few days are counted. Read the kg under each bar.');
+    'It is an upper limit, and it gets wider when few days are counted, so read the kg under each bar.');
 }
 
 SCREENS.home = function () {

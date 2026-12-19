@@ -270,7 +270,7 @@ function installHow() {
   if (k === 'ios') return 'In Safari: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.';
   if (k === 'android' && /Firefox/.test(navigator.userAgent || '')) return 'In Firefox: tap the three dots, then <strong>Add app to Home screen</strong> (or <strong>Install</strong>). If the home screen stays empty, go to the phone <strong>Settings</strong>, open <strong>Apps</strong>, then Firefox, and allow <strong>Home screen shortcuts</strong>.';
   if (k === 'android') return 'In Chrome: tap the three dots at the top, then <strong>Install and create shortcut</strong> (on older phones: <strong>Install app</strong> or <strong>Add to Home screen</strong>). If it is not in the menu, tap <strong>Share…</strong> and look for <strong>Add to Home screen</strong>. If the home screen stays empty, go to the phone <strong>Settings</strong>, open <strong>Apps</strong>, then Chrome, and allow <strong>Home screen shortcuts</strong>.';
-  if (k === 'firefox') return 'Firefox cannot install it. Open this page in Chrome or Edge.';
+  if (k === 'firefox') return 'Firefox cannot install it, so open this page in Chrome or Edge.';
   if (k === 'safari') return 'In Safari: <strong>File</strong>, then <strong>Add to Dock</strong>.';
   return 'In Chrome or Edge: click the install icon at the right of the address bar, then <strong>Install</strong>.';
 }
