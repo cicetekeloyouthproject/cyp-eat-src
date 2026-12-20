@@ -240,7 +240,7 @@ function usageCard(db, cs, accs, mon, today, wide) {
    all the canteens and one for each, with the problem of each day in one sentence; each sentence opens the day */
 var SCLEV = { ok: 'Good', warn: 'To check', danger: 'Problem' };
 function scoreNum(sc, lev) { return '<span class="scnum scnum--' + lev + '"><strong class="num">' + sc + '</strong><span>/100</span></span>'; }
-function meatWords(db, m) { return m.map(function (x) { var it = eatItem(db, x.id); return it.unit === 'kg' ? fmt(x.out) + ' kg of ' + it.name.toLowerCase() : qtyUnit(x.out, it.unit); }).join(' and '); }
+function meatWords(db, m) { return m.map(function (x) { var it = eatItem(db, x.id); return x.id === 'egg' && it.per ? nf(x.out * it.per) + ' eggs' : it.unit === 'kg' ? fmt(x.out) + ' kg of ' + it.name.toLowerCase() : qtyUnit(x.out, it.unit); }).join(' and '); }
 function scoreLine(db, p) {
   if (p.week === 'fridge') return 'Weekly stock count of ' + dayName(p.date) + ': ' + p.missing.map(function (m) { var it = eatItem(db, m.id); return qtyUnit(m.n, m.unit) + (m.unit.toLowerCase().indexOf(it.name.toLowerCase().slice(0, 4)) === 0 ? '' : ' of ' + it.name.toLowerCase()); }).join(', ') + ' missing' + (p.sure ? '.' : ', maybe cooked on days without the food written.');
   if (p.week === 'nofridge') return 'Nobody did the weekly stock count.';
@@ -248,8 +248,10 @@ function scoreLine(db, p) {
   var t = [];
   if (p.protein) {
     var only = p.meat.length === 1 ? eatItem(db, p.meat[0].id) : null;
-    t.push(only && only.unit === 'kg' ? nf(p.cooked) + ' portions cooked with ' + meatWords(db, p.meat) + ': ' + Math.round(p.per * 1000) + ' g a portion, the reference is ' + Math.round(p.meat[0].size * 1000) + ' g.'
-      : nf(p.cooked) + ' portions cooked with ' + meatWords(db, p.meat) + ': meat for ' + nf(p.refP) + ' portions at the reference.');
+    var eggOne = only && p.meat[0].id === 'egg' && only.per;
+    if (eggOne) t.push(nf(p.cooked) + ' portions cooked with ' + meatWords(db, p.meat) + ': ' + fmt(Math.round(p.meat[0].out * only.per / p.cooked * 10) / 10) + ' eggs a portion, the reference is 1 to 1.5 eggs.');
+    else t.push(only && only.unit === 'kg' ? nf(p.cooked) + ' portions cooked with ' + meatWords(db, p.meat) + ': ' + Math.round(p.per * 1000) + ' g a portion, the reference is ' + Math.round(p.meat[0].size * 1000) + ' g.'
+      : nf(p.cooked) + ' portions cooked with ' + meatWords(db, p.meat) + ': enough for ' + nf(p.refP) + ' portions at the reference.');
   }
   if (p.leftBad) t.push((p.eaten != null ? nf(p.eaten) + ' ate, ' : '') + plural(p.left, 'portion', 'portions') + ' left (' + Math.round(100 * p.leftPct) + '% of ' + nf(p.cooked) + ' cooked).');
   if (p.plan && p.cooked && Math.abs(p.cooked - p.plan) > 0.1 * p.plan && (p.protein || p.leftBad)) t.push('The menu of the week said ' + nf(p.plan) + ' portions' + (p.why ? ' (written: "' + esc(p.why) + '")' : '') + '.');
@@ -272,13 +274,13 @@ function scoreBlock(db, cs, mon, t) {
       '<p class="small">' + cs.map(function (c, i) { return sc[i].score == null ? '' : esc(shown(c.name)) + ' ' + sc[i].score; }).filter(Boolean).join(' · ') + (none.length ? '. Nothing written: ' + none.map(function (c) { return esc(shown(c.name)); }).join(', ') + '.' : '') + '</p></div>'
     : '<div class="cyp-card cyp-card--stack sccard sccard--all" data-scoreall><p class="muted">No canteen wrote anything this week.</p></div>';
   var order = cs.map(function (c, i) { return i; }).sort(function (x, y) { var a = sc[x].score, b = sc[y].score; return (a == null) - (b == null) || (a || 0) - (b || 0); });
-  var M = [['protein', 'Meat a portion', 'meat taken out against the reference (pork 180 g, a chicken in 8 pieces) for the portions cooked: full at 90% or more, nothing at 60% or less'],
+  var M = [['protein', 'Protein a portion', 'pork, chicken and eggs taken out against the reference (pork 180 g, a chicken in 8 pieces, 1 egg) for the portions cooked: full at 90% or more, nothing at 60% or less'],
     ['left', 'Portions left', 'share of the portions cooked: full at 10% or less, nothing at 40% or more'],
     ['unacc', 'Not accounted', 'cooked − eaten − left, share of the portions cooked: full at 5% or less, nothing at 25% or more'],
     ['fridge', 'Weekly stock count', 'nothing missing: full; missing but maybe cooked on days without the food written: half; missing or not done: nothing'],
     ['data', 'Days complete', 'days with menu, quantities, portions and leftovers, out of the days over']];
   var shownCs = cs.filter(function (c, i) { return sc[i].score != null; });
-  var how = small('Each canteen gets up to 20 points for each of five measures, for the week shown. A measure without data is left out and the others are counted up to 100. A day with the meat at 70% of the reference or less, or with 30% or more of the portions left, or food missing in the stock count, or fewer than half of the days complete, keeps the score under 60. A day that loses 3 points or more keeps it under 80. All canteens: the mean of the scores, each weighed by the portions it served.') +
+  var how = small('Each canteen gets up to 20 points for each of five measures, for the week shown. A measure without data is left out and the others are counted up to 100. A day with the protein at 70% of the reference or less, or with 30% or more of the portions left, or food missing in the stock count, or fewer than half of the days complete, keeps the score under 60. A day that loses 3 points or more keeps it under 80. All canteens: the mean of the scores, each weighed by the portions it served.') +
     (shownCs.length ? card(table([['Measure']].concat(shownCs.map(function (c) { return [esc(shown(c.name)), 1]; })), M.map(function (m) {
       return ['<strong>' + m[1] + '</strong><br><span class="small muted">' + m[2] + '</span>'].concat(shownCs.map(function (c) { var v = sc[cs.indexOf(c)].parts[m[0]]; return v == null ? '–' : String(Math.round(20 * v)); }));
     }), null, { dense: true })) : '');

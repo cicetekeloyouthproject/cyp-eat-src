@@ -899,7 +899,7 @@ console.log('core tests 1.23: all passed');
   const keep = db, keepNow = now; db = C.eatNewDb(); now = '2026-12-14T08:00:00Z';
   assert.equal(C.eatPortionSize(db, 'MIN', '2026-12-13', 'chk'), 0.1); assert.equal(C.eatPortionSize(db, 'MIN', '2026-12-14', 'chk'), 0.125);
   assert.equal(C.eatChickenPieces('2026-11-24'), 10); assert.equal(C.eatChickenPieces('2027-01-05'), 8);
-  assert.equal(C.eatRefSize(db, 'prk', '2026-12-15'), 0.18); assert.equal(C.eatRefSize(db, 'egg', '2026-12-15'), null);
+  assert.equal(C.eatRefSize(db, 'prk', '2026-12-15'), 0.18); assert.equal(Math.round(C.eatRefSize(db, 'egg', '2026-12-15') * 3000) / 100, 1);   // beta 1.61: 1 egg a portion, in trays of 30
   // Minsundu, Tuesday of December: 213 portions, 3 chickens for who does not eat pork: 189 portions of pork = 34 kg (the plan of Maria Chiara)
   assert.deepEqual(C.eatRefNeed(db, '2026-12-15', 213, { prk: 34, chk: 3 }), { chk: 3, prk: 34 });
   assert.deepEqual(C.eatRefNeed(db, '2026-12-15', 30, { prk: 6 }), { prk: 5.5 });   // Luigi: 30 portions, 5.4 kg, to the half kg

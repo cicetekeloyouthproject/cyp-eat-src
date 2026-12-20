@@ -187,22 +187,26 @@ function cookedCard(db) {
     choice('', [{ l: 'An estimate', on: !!S.f.pce, at: 'data-a="pcEst"' }], { many: true, aria: 'The number of portions cooked is an estimate' }) +
     '<div id="pcm">' + cookedMatch(db) + '</div>');
 }
-/* beta 1.61 (comment of Giovanni, 17/12, Minsundu: "Small pieces"; Mauro 20/12: 350 portions cut from 39 kg of pork): with the portions cooked
-   and the meat taken out written, the meat a portion against the reference (pork 180 g, a chicken in 8 pieces), before the kitchen cuts it */
+/* beta 1.61 (comment of Giovanni, 17/12, Minsundu: "Small pieces"; Mauro 20/12: 350 portions cut from 39 kg of pork; eggs "tra 1 uovo e 1 uovo e
+   mezzo"): with the portions cooked and the protein taken out written, the protein a portion against the reference (pork 180 g, a chicken in 8
+   pieces, 1 egg), before the kitchen cuts it */
 function meatCheck(db) {
   var n = eatNum(S.f.q.pc); if (!(n > 0)) return '';
-  var refP = 0, kg = 0, parts = [], only = true, k = 0;
-  ['prk', 'chk'].forEach(function (id) {
+  var refP = 0, parts = [], one = null;
+  ['prk', 'chk', 'egg'].forEach(function (id) {
     var it = eatItem(db, id), q = eatNum(S.f.q[id]), u = (S.f.u || {})[id]; if (!it || !(q > 0) || u === 'portion' || u === 'alt') return;
     var c = eatConv(it, q, u || 'unit'), size = eatRefSize(db, id, S.date); if (c.unit == null || !(size > 0)) return;
-    refP += c.unit / size; k++; if (it.unit === 'kg') kg = c.unit; else only = false;
-    parts.push(it.unit === 'kg' ? fmt(c.unit) + ' kg of ' + it.name.toLowerCase() : qtyUnit(c.unit, it.unit));
+    refP += c.unit / size; one = parts.length ? null : { id: id, it: it, unit: c.unit, size: size };
+    parts.push(id === 'egg' ? nf(c.unit * it.per) + ' eggs' : (it.unit === 'kg' ? fmt(c.unit) + ' kg of ' + it.name.toLowerCase() : qtyUnit(c.unit, it.unit)));
   });
-  if (!k) return '';
-  var r = refP / n, enough = Math.floor(refP), what = parts.join(' and ') + ' for ' + plural(n, 'portion', 'portions');
-  var per = only && k === 1 ? ': ' + Math.round(kg * 1000 / n) + ' g a portion. The reference is 180 g' : ': meat for ' + nf(enough) + ' portions at the reference';
-  if (r >= 0.9) return '<p class="small">' + tag('ok', 'Meat') + ' ' + esc(what + per) + '.</p>';
-  return '<p>' + tag(r <= 0.7 ? 'danger' : 'warn', 'Small portions') + ' ' + esc(what + per) + '. This meat is enough for about ' + nf(enough) + ' portions. Tell the cooks the size of a portion, or cook fewer portions.</p>';
+  if (!parts.length) return '';
+  var r = refP / n, enough = Math.floor(refP), what = parts.join(' and ') + ' for ' + plural(n, 'portion', 'portions'), per;
+  if (one && one.id === 'prk') per = ': ' + Math.round(one.unit * 1000 / n) + ' g a portion. The reference is ' + Math.round(one.size * 1000) + ' g';
+  else if (one && one.id === 'egg') per = ': ' + fmt(Math.round(one.unit * one.it.per / n * 10) / 10) + ' eggs a portion. The reference is 1 to 1.5 eggs';
+  else if (one && one.id === 'chk') per = ': ' + fmt(Math.round(one.unit / one.size / n * 10) / 10) + ' pieces a portion. The reference is 1 piece, a chicken in ' + Math.round(1 / one.size);
+  else per = ': enough for ' + nf(enough) + ' portions at the reference';
+  if (r >= 0.9) return '<p class="small">' + tag('ok', 'Protein') + ' ' + esc(what + per) + '.</p>';
+  return '<p>' + tag(r <= 0.7 ? 'danger' : 'warn', 'Small portions') + ' ' + esc(what + per) + '. This is enough for about ' + nf(enough) + ' portions. Tell the cooks the size of a portion, or cook fewer portions.</p>';
 }
 function cookedMatch(db) {
   var pp = planPortions(db, S.sess.centre, S.date), n = eatNum(S.f.q.pc), mc = meatCheck(db);
