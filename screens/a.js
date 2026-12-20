@@ -159,8 +159,8 @@ function fixedMeals() { return centreMeals().filter(function (m) { return countM
 function navItems() {
   var m = S.sess.mode;
   /* beta 1.45: the office correcting a day has the pages of who counts, and Overview to go back */
-  if (m === 'admin' && S.oe) return [['people', 'Portions', 'people'], ['today', 'Daily', 'food'], ['ovday', 'Overview', 'chart']];
-  return (m === 'admin' ? [['home', 'Home', 'home'], ['overview', 'Overview', 'chart'], ['settings', 'Settings', 'gear']] : (m === 'delivery' ? [] : [['people', 'Portions', 'people'], ['today', 'Daily', 'food'], ['week', 'Weekly', 'week']]));
+  if (m === 'admin' && S.oe) return [['people', 'Portions', 'people'], ['today', 'Daily', 'food'], ['ovday', 'Weekly', 'chart']];
+  return (m === 'admin' ? [['home', 'General', 'home'], ['overview', 'Weekly', 'chart'], ['settings', 'Settings', 'gear']] : (m === 'delivery' ? [] : [['people', 'Portions', 'people'], ['today', 'Daily', 'food'], ['week', 'Weekly', 'week']]));
 }
 function navOn() { var s = S.scr, m = S.sess.mode; if (m === 'admin' && S.oe) return NAV[s] === 'people' || NAV[s] === 'today' ? NAV[s] : 'ovday'; if (m === 'admin') return s === 'settings' || s === 'setsec' ? 'settings' : (s === 'home' ? 'home' : 'overview'); if (m === 'delivery') return s === 'snap' ? 'snap' : 'deliver'; return NAV[s]; }
 function navBar(wide) {

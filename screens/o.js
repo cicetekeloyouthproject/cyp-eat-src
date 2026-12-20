@@ -284,6 +284,22 @@ function scoreBlock(db, cs, mon, t) {
     }), null, { dense: true })) : '');
   return h2('Score of the week') + head + order.map(function (i) { return scoreCard(db, cs[i], sc[i]); }).join('') + fold('score', 'How the score is made', '', how);
 }
+/* beta 1.61 (Mauro, comment of 17/12 on the box of the canteens: "after this box put the graph like the overview, that histogram with the
+   meals per day, but weekly based"): the portions eaten on each day of the week shown, one row of bars for each canteen, each on its own
+   scale; the dashed line is the mean of its days counted this week; a bar opens its day */
+function weekChart(cs, accs) {
+  var rows = '';
+  cs.forEach(function (c, i) {
+    var a = accs[i], ds = a.days.filter(function (x) { return x.eaten != null; }); if (!ds.length) return;
+    var mean = ds.reduce(function (s2, x) { return s2 + x.eaten; }, 0) / ds.length, top = Math.max.apply(null, ds.map(function (x) { return x.eaten; })) * 1.15 || 1;
+    rows += '<div class="hmwd"><div class="hmwd__head">' + ovName(c) + '<span class="small muted">mean ' + nf(mean) + ' · ' + plural(ds.length, 'day', 'days') + '</span></div><div class="hmwd__bars ' + placeClass(c.id) + '" role="img" aria-label="' + esc(shown(c.name)) + ': ' + ds.map(function (x) { return WD3[eatWeekday(x.date)] + ' ' + nf(x.eaten); }).join(', ') + '">' +
+      '<i class="hmwd__mean" style="bottom:' + (20 + 74 * mean / top).toFixed(1) + 'px"></i>' +
+      a.days.map(function (x) { var w = WD3[eatWeekday(x.date)], v = x.eaten;
+        return '<a href="#" class="hmwd__col" data-a="ovDay" data-id="' + c.id + '" data-d="' + x.date + '" title="' + dayName(x.date) + (v != null ? ': ' + nf(v) + ' portions eaten' : ': not counted') + '"><span class="hmwd__v num">' + (v != null ? nf(v) : '') + '</span><i style="height:' + (v != null ? (100 * v / top).toFixed(1) : 0) + '%"></i><span class="hmwd__d">' + w.slice(0, 2) + '</span></a>'; }).join('') + '</div></div>';
+  });
+  if (!rows) return '';
+  return '<figure class="cyp-card hmchart" data-chart="week"><h3 class="hmchart__t label-caps">Portions eaten, day by day</h3>' + rows + '<figcaption class="small muted">Portions eaten each day of this week (counted, dinner and other places of the menu of the week, kitchen staff). Each canteen has its own scale. The dashed line is its mean this week. Tap a day to open it.</figcaption></figure>';
+}
 SCREENS.overview = function () {
   var db = view(), cs = canteens(db), wide = WIDE.matches, t = todayStr(), mon = S.week;
   var accs = cs.map(function (c) { return eatAccount(db, c.id, mon, t); });
@@ -291,7 +307,7 @@ SCREENS.overview = function () {
   var fin = accs.map(function (a) { return doneDays(a, t); });
   accs.forEach(function (a, i) { var f = fin[i]; tot.eatenDays += f.days; tot.open += f.open; tot.plan += f.plan; tot.eatenPl += f.eatenPl; tot.past += a.past; tot.done += a.done; tot.miss += a.missing.length; tot.unacc += a.unacc; a.missing.forEach(function (m) { tot.missP += m.portions || 0; }); tot.notes += a.notes; if (a.fridge) tot.fridges = (tot.fridges || 0) + 1; });
   var notes = eatNotes(db, mon, eatAddDays(mon, 6)), gaps = eatNoteGaps(db);
-  var out = title('Overview') + weekBar() + scoreBlock(db, cs, mon, t);
+  var out = title('Weekly') + weekBar() + scoreBlock(db, cs, mon, t);
   inboxLoad(); if (inboxCount()) out += '<div data-inboxline>' + banner('', plural(inboxCount(), 'photo', 'photos') + ' of delivery notes to check.', 'status', btn('Open', 'data-a="go" data-to="deliveries"')) + '</div>';
   /* beta 1.39 (Mauro, 2/12: "Days complete inutile", "togli eaten against the menu", "sui box ci deve essere il rimando corrispondente",
      "short in the fridge: voglio il conteggio frighi della settimana e di quella passata, canteen per canteen"): the delivery notes open the
@@ -311,7 +327,7 @@ SCREENS.overview = function () {
   });
   out += h2('Canteens this week') + (wide ? card(table([['Canteen'], ['Verdict'], ['Days (Mon to Sun)'], ['Portions a day', 1], ['Not accounted', 1], ['Menu of the week'], ['Fridge']], rows, null, { go: go })) : cards) +
     helpFold(small('<i class="dg dg--done"></i> complete · <i class="dg dg--part"></i> part written · <i class="dg dg--none"></i> nothing written · <i class="dg dg--absent"></i> nobody there or not counted · <i class="dg dg--off"></i> Saturday or Sunday, no count. Portions a day: average of the days counted (counted + dinner and other places of the menu of the week), and against the menu of the week on the same days. ' + UNACC_TXT + ' In colour only above the margin: food short in the fridge over 10% of what passed through the store (20% when counted "about"), portions not accounted over 5% of the portions cooked.'), 'What the signs and numbers mean');
-  out += fold('general', 'All the weeks together', 'school days and holidays apart', generalCard(db, cs, t));
+  out += weekChart(cs, accs);
   var shortN = accs.filter(function (a) { return a.fridge && a.missing.length; }).length, frNot = accs.filter(function (a) { return !a.fridge; }).length;
   out += fold('fridge', 'Fridge count', shortN ? tag('warn', plural(shortN, 'canteen', 'canteens') + ' short') : (frNot ? plural(frNot, 'canteen', 'canteens') + ' not counted' : tag('ok', 'Counted')), fridgeCard(db, cs, mon, t, wide));
   /* what to check: the findings; then, in grey, what is not written yet */
@@ -1151,6 +1167,16 @@ A.saveAfter = function () {
   if (gv != null && gv > room) { S.notice = 'The portions given away cannot be more than the ' + plural(room, 'portion', 'portions') + ' left.'; render(); return; }
   if (gv > 0) da.gv = Math.round(gv);
   saveEntry('dafter', '', da); saveDayNote(); setStepSkip('after', false); go('today');
+};
+A.noteVoidAsk = function (el) { S.f.voidAsk = el.getAttribute('data-no'); S.keepScroll = true; render(); };
+A.noteVoidNo = function () { S.f.voidAsk = ''; S.keepScroll = true; render(); };
+A.noteVoid = function (el) {
+  var db = view(), no = Number(el.getAttribute('data-no')), near = null;
+  /* the note before this number (else after) gives the place and the date of the cancelled one */
+  db.entries.forEach(function (e) { if (e.del || e.type !== 'note' || e.data.off) return; var d = Math.abs(Number(e.data.no) - no); if (!near || d < near.d || (d === near.d && Number(e.data.no) < no)) near = { d: d, e: e }; });
+  if (!near) return;
+  queueNote(near.e.centre, near.e.date, { no: String(no), q: {}, remark: 'Cancelled or torn in the booklet', recv: '', off: true });
+  S.f.voidAsk = ''; S.good = 'Note ' + no + ' marked as cancelled or torn.'; S.keepScroll = true; render();
 };
 function queueNote(centre, date, data) { queue({ kind: 'entry', e: { type: 'note', centre: centre, date: date, meal: '', data: data, by: S.sess.nid || '', byName: myName() || 'Overview', at: nowIso() } }); }
 A.noteNew = function () { S.noteNo = ''; go('note'); };

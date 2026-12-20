@@ -85,8 +85,8 @@ with sync_playwright() as pw:
     assert '{' not in p.inner_text('body') and 'beta 1.' not in p.inner_text('body').split('CYP EAT beta')[0], p.inner_text('body')[:300]   # beta 1.30: no text of the style on the page (1.29 showed it)
     pin(p, '1111'); assert '400' in p.evaluate("window.__vibs"), p.evaluate("window.__vibs")
     assert 'Wrong PIN. Try again.' in body(p) and p.locator('.dots .f').count() == 0 and p.locator('.keys button[data-k="ok"]').is_disabled(); shot(p, '02b_wrong_pin')
-    pin(p, '9876', start=False); dayOpen(p); t = body(p); assert p.inner_text('main h1') == 'Home' and 'To decide' in t and 'The canteens' in t, t[:300]   # beta 1.51: the Overview access opens on Home
-    shot(p, '02c_home'); p.locator('nav [data-to="overview"]').click(); p.wait_for_timeout(250); t = body(p); assert 'Overview' in t and 'Week of 16/11/2026' in t and 'Canteens this week' in t and p.locator('.cyp-ground').count() == 0 and p.locator('.cyp-nav--chapters').count() == 0, t[:300]
+    pin(p, '9876', start=False); dayOpen(p); t = body(p); assert p.inner_text('main h1') == 'General' and 'To decide' in t and 'The canteens' in t, t[:300]   # beta 1.51: the Overview access opens on Home (General since beta 1.61)
+    shot(p, '02c_home'); p.locator('nav [data-to="overview"]').click(); p.wait_for_timeout(250); t = body(p); assert 'Weekly' in t and 'Week of 16/11/2026' in t and 'Canteens this week' in t and p.locator('.cyp-ground').count() == 0 and p.locator('.cyp-nav--chapters').count() == 0, t[:300]
     shot(p, '02c_overview_empty')
     p.locator('nav [data-to="settings"]').click(); p.wait_for_timeout(150)
     dayOpen(p); t = body(p); assert 'Users' in t and 'Centres and meals' in t and 'Photo reader' in t and 'Add a name' not in t, t[:600]

@@ -168,7 +168,7 @@ SCREENS.home = function () {
   var db = view(), cs = canteens(db), t = todayStr();
   inboxLoad();
   var sum = eatSummary(db, cs.map(function (c) { return c.id; }), t);
-  var out = '<div class="pagehead"><h1 class="heading-2">Home</h1><span class="muted">' + dayName(t) + '</span></div>';
+  var out = '<div class="pagehead"><h1 class="heading-2">General</h1><span class="muted">' + dayName(t) + '</span></div>';
   /* beta 1.55: the school holidays (the term calendar of Zambia): fewer meals are normal, the means use the term days */
   var hol = eatHoliday(t);
   if (hol) out += banner('', '<b>' + esc(hol.name) + ' until ' + hmDay(hol.to) + '.</b> The special school and Nkwazi community school are closed. Some children of Minsundu are at home and few come to Mary Christine. Luigi and Nkwazi centre stay open. Fewer meals than on school days are normal. The numbers and the charts below show the holidays. The choice above the canteens shows the school days.');
@@ -176,6 +176,8 @@ SCREENS.home = function () {
   out += h2('The canteens') + hmSwitch() + homeBoard(db, cs, sum);
   var ch = chartWeekday(cs, sum) + chartLeft(cs, sum) + chartTraced(db, cs, sum);
   if (ch) out += h2('Charts') + '<div class="hmcharts">' + ch + '</div>';
+  /* beta 1.61 (Mauro, 17/12: "qui devo mettere general"; "mettiamo weekly?"): Home is General, Overview is Weekly; all the weeks together moved here */
+  out += fold('general', 'All the weeks together', 'school days and holidays apart', generalCard(db, cs, t));
   return out + '<div class="two">' + btn('This week, canteen by canteen', 'data-a="go" data-to="overview"', '', 'cal') + btn('Export all data in Excel', 'data-a="export"', '', 'down') + '</div>' +
     '<p class="small muted center">CYP EAT ' + EAT_VERSION + (S.lastSync ? ' · updated ' + new Date(S.lastSync).toTimeString().slice(0, 5) : '') + '</p>';
 };

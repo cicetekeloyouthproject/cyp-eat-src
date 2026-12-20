@@ -187,14 +187,31 @@ function cookedCard(db) {
     choice('', [{ l: 'An estimate', on: !!S.f.pce, at: 'data-a="pcEst"' }], { many: true, aria: 'The number of portions cooked is an estimate' }) +
     '<div id="pcm">' + cookedMatch(db) + '</div>');
 }
+/* beta 1.61 (comment of Giovanni, 17/12, Minsundu: "Small pieces"; Mauro 20/12: 350 portions cut from 39 kg of pork): with the portions cooked
+   and the meat taken out written, the meat a portion against the reference (pork 180 g, a chicken in 8 pieces), before the kitchen cuts it */
+function meatCheck(db) {
+  var n = eatNum(S.f.q.pc); if (!(n > 0)) return '';
+  var refP = 0, kg = 0, parts = [], only = true, k = 0;
+  ['prk', 'chk'].forEach(function (id) {
+    var it = eatItem(db, id), q = eatNum(S.f.q[id]), u = (S.f.u || {})[id]; if (!it || !(q > 0) || u === 'portion' || u === 'alt') return;
+    var c = eatConv(it, q, u || 'unit'), size = eatRefSize(db, id, S.date); if (c.unit == null || !(size > 0)) return;
+    refP += c.unit / size; k++; if (it.unit === 'kg') kg = c.unit; else only = false;
+    parts.push(it.unit === 'kg' ? fmt(c.unit) + ' kg of ' + it.name.toLowerCase() : qtyUnit(c.unit, it.unit));
+  });
+  if (!k) return '';
+  var r = refP / n, enough = Math.floor(refP), what = parts.join(' and ') + ' for ' + plural(n, 'portion', 'portions');
+  var per = only && k === 1 ? ': ' + Math.round(kg * 1000 / n) + ' g a portion. The reference is 180 g' : ': meat for ' + nf(enough) + ' portions at the reference';
+  if (r >= 0.9) return '<p class="small">' + tag('ok', 'Meat') + ' ' + esc(what + per) + '.</p>';
+  return '<p>' + tag(r <= 0.7 ? 'danger' : 'warn', 'Small portions') + ' ' + esc(what + per) + '. This meat is enough for about ' + nf(enough) + ' portions. Tell the cooks the size of a portion, or cook fewer portions.</p>';
+}
 function cookedMatch(db) {
-  var pp = planPortions(db, S.sess.centre, S.date), n = eatNum(S.f.q.pc);
-  if (!pp) return small('No menu of the week for today.');
+  var pp = planPortions(db, S.sess.centre, S.date), n = eatNum(S.f.q.pc), mc = meatCheck(db);
+  if (!pp) return small('No menu of the week for today.') + mc;
   var line = 'Menu of the week: ' + plural(pp.tot, 'portion', 'portions') + ' (' + esc(pp.words) + ').';
   if (n == null) return small(line);
   var d = Math.round(n) - pp.tot;
-  if (!d) return small(line) + '<p>' + tag('ok', 'Matches the menu of the week') + '</p>';
-  return small(line) + '<p>' + tag('warn', Math.abs(d) + (d > 0 ? ' more' : ' fewer') + ' than the menu of the week') + '</p>' +
+  if (!d) return small(line) + '<p>' + tag('ok', 'Matches the menu of the week') + '</p>' + mc;
+  return small(line) + '<p>' + tag('warn', Math.abs(d) + (d > 0 ? ' more' : ' fewer') + ' than the menu of the week') + '</p>' + mc +
     field(d > 0 ? 'Reason for more portions than the menu of the week' : 'Reason for fewer portions than the menu of the week', 'pcw', '<input id="pcw" class="cyp-input" type="text" maxlength="300" data-f="pcw" value="' + esc(S.f.pcw || '') + '">');
 }
 /* ---------- delivery notes: one person copies the Self Reliance notes once a week ---------- */

@@ -305,4 +305,5 @@ body.cmpick main *:hover, body.cmpick nav *:hover { outline: 2px solid var(--dan
   .scp a > span:not(.cyp-tag) { grid-column: 1; }
   .scp a > .cyp-go { grid-column: 2; grid-row: 1 / 3; align-self: center; }
 }
+a.hmwd__col { text-decoration: none; color: inherit; }
 </style>

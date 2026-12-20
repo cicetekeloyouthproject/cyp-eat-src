@@ -1,9 +1,19 @@
 SCREENS.deliveries = function () {
   var db = view(), mon = S.week, notes = eatNotes(db, mon, eatAddDays(mon, 6)), gaps = eatNoteGaps(db);
-  var out = (S.sess.mode === 'admin' ? backBtn('overview', 'Overview') : weekLink()) + title('Delivery notes') + '<p class="muted">Copy the delivery notes of Self Reliance once a week, one by one.</p>' + weekBar() +
+  var out = (S.sess.mode === 'admin' ? backBtn('overview', 'Weekly') : weekLink()) + title('Delivery notes') + '<p class="muted">Copy the delivery notes of Self Reliance once a week, one by one.</p>' + weekBar() +
     btn('Add a delivery note', 'data-a="noteNew"', 'primary block') + inboxCard();
   /* beta 1.47 (Mauro, 7/12: "quelle che mi segnali come mancanti non le capisco") */
-  if (gaps.length) out += banner('danger', 'Missing notes: ' + gapsText(gaps) + '. The notes before and after these numbers are saved. Find these in the booklet and save them, or ask for a photo. Write a torn or cancelled note in a comment.');
+  if (gaps.length) out += banner('danger', 'Missing notes: ' + gapsText(gaps) + '. The notes before and after these numbers are saved. Find these in the booklet and save them, or ask for a photo.' + (S.sess.mode === 'admin' ? ' A note cancelled or torn in the booklet: mark it below.' : ' Write a torn or cancelled note in a comment.'));
+  /* beta 1.61 (Mauro, comment of 18/12: "dammi possibilità di addressare questa cosa: era una bolla cancellata"): the office marks a missing
+     number as cancelled or torn; it is saved as a note without food, taken away (off), so the number is no longer missing and counts nowhere.
+     Saving a real note with that number later replaces it */
+  if (gaps.length && S.sess.mode === 'admin') {
+    var miss = []; gaps.forEach(function (g) { for (var x = g.from; x <= g.to && miss.length < 12; x++) miss.push(x); });
+    out += card(h3('Cancelled or torn notes') + list(miss.map(function (no) {
+      return S.f.voidAsk === String(no) ? '<div class="cyp-row"><div class="cyp-row__text"><b>No. ' + no + ' cancelled or torn?</b><span>It will not be counted as missing. If you find it later, save it as usual.</span><div class="two">' + btn('Yes, cancelled', 'data-a="noteVoid" data-no="' + no + '"', 'primary') + btn('No', 'data-a="noteVoidNo"') + '</div></div></div>'
+        : row('', 'No. ' + no, 'Not saved', btn('Cancelled or torn', 'data-a="noteVoidAsk" data-no="' + no + '"'));
+    }).join('')));
+  }
   var any = false;
   places(db).forEach(function (c) {
     var ns = notes.filter(function (n) { return eatNoteHas(n, c.id); }); if (!ns.length) return; any = true;
