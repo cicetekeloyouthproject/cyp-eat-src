@@ -942,3 +942,32 @@ console.log('core tests 1.23: all passed');
 // beta 1.57: the days of the first tests are school days (November): nothing in the holidays, the leftovers all on the school side
 { const o2 = C.eatOverall(db, 'MIN', '2026-11-23'); assert.equal(o2.meals.hol.n, 0); assert.deepEqual(o2.meals.hol.wd, []); assert.deepEqual(o2.leftBy.sch, { days: o2.left.days, cooked: o2.left.cooked, left: o2.left.left, unacc: o2.left.unacc, list: o2.left.list }); assert.deepEqual(o2.foodBy.sch ? o2.foodBy.sch.store : null, o2.store); if (o2.store) assert.deepEqual(o2.foodBy.sch.food, o2.food); assert.equal(o2.foodBy.hol, null); assert.equal(o2.leftBy.hol.days, 0); }
 console.log('core tests 1.56: all passed');
+// beta 1.60 (Mauro, 20/12): the score of the week. Minsundu, Thu 17/12: 350 portions cut from 39 kg of pork, 132 left; Luigi a good day
+{
+  const keep = db, keepNow = now; db = C.eatNewDb(); now = '2026-12-17T16:00:00Z';
+  assert.ok(ent('dmenu', 'MIN', '2026-12-17', '', { meals: { Lunch: { mm: true, relish: ['prk'] }, Dinner: { mm: true, relish: ['prk'] } } }).ok);
+  assert.ok(ent('dbefore', 'MIN', '2026-12-17', '', { q: { mm: 1.5, prk: 39 }, nc: {}, u: { mm: 'unit' }, pc: 350, pcw: 'Nkwazi children' }).ok);
+  assert.ok(ent('people', 'MIN', '2026-12-17', 'Lunch', { n: 144, done: true }).ok);
+  assert.ok(ent('dafter', 'MIN', '2026-12-17', '', { pr: 132, q: {}, nc: {}, u: {}, when: 'end' }).ok);
+  let s = C.eatScore(db, 'MIN', '2026-12-14', '2026-12-17');
+  const d17 = s.problems.filter(p => p.date === '2026-12-17')[0];
+  assert.ok(d17 && d17.level === 'danger' && d17.protein && d17.leftBad, JSON.stringify(s.problems));
+  assert.equal(Math.round(d17.per * 1000), 111); assert.equal(d17.refP, 217); assert.equal(d17.cooked, 350); assert.equal(d17.left, 132);
+  assert.ok(s.score <= 59 && s.level === 'danger', s.score);
+  assert.equal(s.problems[0].date, '2026-12-17');   // the serious day first
+  // Luigi: 5.4 kg of pork for 30 portions cooked: full points, nothing to list
+  assert.ok(ent('dmenu', 'LUI', '2026-12-17', '', { meals: { Lunch: { mm: true, relish: ['prk'] } } }).ok);
+  assert.ok(ent('dbefore', 'LUI', '2026-12-17', '', { q: { prk: 5.4 }, nc: {}, u: {}, pc: 30 }).ok);
+  assert.ok(ent('people', 'LUI', '2026-12-17', 'Lunch', { n: 29, done: true }).ok);
+  assert.ok(ent('dafter', 'LUI', '2026-12-17', '', { pr: 1, q: {}, nc: {}, u: {}, when: 'end' }).ok);
+  const l = C.eatScore(db, 'LUI', '2026-12-14', '2026-12-17');
+  assert.equal(l.parts.protein, 1); assert.equal(l.parts.left, null);   // this test database does not count the leftovers at Luigi
+  assert.equal(l.problems.filter(p => !p.week).length, 0);
+  assert.deepEqual(l.problems.map(p => p.week), ['data']); assert.equal(l.parts.data, 0.25); assert.equal(l.level, 'danger'); assert.ok(l.score <= 59);   // Mon to Wed not written: the only problem
+  assert.equal(C.eatScore(db, 'LUI', '2026-12-14', '2026-12-14').score, null);
+  // a canteen with nothing written has no score and does not weigh in the score of all
+  const k = C.eatScore(db, 'NKW', '2026-12-14', '2026-12-17'); assert.equal(k.score, null);
+  const all = C.eatScoreAll([s, l, k]); assert.equal(all.n, 2); assert.ok(all.score >= Math.min(s.score, l.score) && all.score <= Math.max(s.score, l.score), all.score);
+  db = keep; now = keepNow;
+}
+console.log('core tests 1.60: all passed');
