@@ -162,7 +162,7 @@ function navItems() {
   if (m === 'admin' && S.oe) return [['people', 'Portions', 'people'], ['today', 'Daily', 'food'], ['ovday', 'Weekly', 'chart']];
   return (m === 'admin' ? [['home', 'General', 'home'], ['overview', 'Weekly', 'chart'], ['settings', 'Settings', 'gear']] : (m === 'delivery' ? [] : [['people', 'Portions', 'people'], ['today', 'Daily', 'food'], ['week', 'Weekly', 'week']]));
 }
-function navOn() { var s = S.scr, m = S.sess.mode; if (m === 'admin' && S.oe) return NAV[s] === 'people' || NAV[s] === 'today' ? NAV[s] : 'ovday'; if (m === 'admin') return s === 'settings' || s === 'setsec' ? 'settings' : (s === 'home' ? 'home' : 'overview'); if (m === 'delivery') return s === 'snap' ? 'snap' : 'deliver'; return NAV[s]; }
+function navOn() { var s = S.scr, m = S.sess.mode; if (m === 'admin' && S.oe) return NAV[s] === 'people' || NAV[s] === 'today' ? NAV[s] : 'ovday'; if (m === 'admin') return s === 'settings' || s === 'setsec' ? 'settings' : (s === 'home' || s === 'pantry' ? 'home' : 'overview'); if (m === 'delivery') return s === 'snap' ? 'snap' : 'deliver'; return NAV[s]; }
 function navBar(wide) {
   if (!navItems().length) return '';
   var on = navOn(), links = navItems().map(function (x) { return '<a href="#" class="navi' + (wide ? ' label-caps' : '') + '" data-a="go" data-to="' + x[0] + '"' + (x[0] === on ? ' aria-current="page"' : '') + '>' + (wide ? '' : ic(x[2])) + x[1] + '</a>'; }).join('');
@@ -232,7 +232,7 @@ function openModal(fn) { S.modal = fn; drawModal(); }
 function vvSet() { var v = window.visualViewport; if (!v) return; document.documentElement.style.setProperty('--vvh', Math.round(v.height) + 'px'); document.documentElement.style.setProperty('--vvt', Math.round(v.offsetTop) + 'px'); }
 if (window.visualViewport) { window.visualViewport.addEventListener('resize', vvSet); window.visualViewport.addEventListener('scroll', vvSet); vvSet(); }
 function closeModal() { S.modal = null; drawModal(); if (S.waiting) render(); }
-var NAV = { plan: 'week', today: 'today', people: 'people', menu: 'today', before: 'today', after: 'today', week: 'week', startweek: 'week', endweek: 'week', deliveries: 'week', note: 'week', home: 'home', overview: 'overview', ovcentre: 'overview', ovday: 'overview', settings: 'settings', setsec: 'settings', deliver: 'deliver', snap: 'snap', more: 'more' };
+var NAV = { pantry: 'home', plan: 'week', today: 'today', people: 'people', menu: 'today', before: 'today', after: 'today', week: 'week', startweek: 'week', endweek: 'week', deliveries: 'week', note: 'week', home: 'home', overview: 'overview', ovcentre: 'overview', ovday: 'overview', settings: 'settings', setsec: 'settings', deliver: 'deliver', snap: 'snap', more: 'more' };
 /* More remembers the page the person came from and what was written on it: a comment is about that page, and Back returns to it with nothing lost */
 /* beta 1.33: the steps given to the Back of the phone. A page of the bar (and the two choices of Deliveries) is the top: the phone keeps no
    step there, so its Back closes the app, except with Enter data, where one step goes back to the choice of the day. Before, every page

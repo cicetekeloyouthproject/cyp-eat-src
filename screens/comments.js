@@ -331,6 +331,7 @@ document.addEventListener('input', function (ev) {
   var el = ev.target;
   if (el.hasAttribute('data-f')) { S.f[el.getAttribute('data-f')] = el.value; if (S.scr === 'note' && el.getAttribute('data-f') === 'date') { S.f.dateWas = ''; S.f.dateWhy = ''; S.f.dateFrom = ''; } if (S.scr === 'note' && el.getAttribute('data-f') === 'no') S.f.noGuess = false; if (el.getAttribute('data-f').indexOf('bk_') === 0) liveUpdate(); }
   if (el.hasAttribute('data-pl')) plSet(el.getAttribute('data-pl'), el.value);
+  if (el.hasAttribute('data-pa') && S.f.par) { var pi = Number(el.getAttribute('data-pa')), pk = el.getAttribute('data-k'); if (S.f.par[pi]) { S.f.par[pi][pk] = el.value; if (pk === 'have') paLive(pi); } }
   if (el.hasAttribute('data-mv')) S.f.meals[el.getAttribute('data-mv')][el.getAttribute('data-k')] = el.value;
   if (el.hasAttribute('data-q')) { var k = el.getAttribute('data-q'); if (k === 'kept') S.f.kept = el.value; else S.f.q[k] = el.value; liveUpdate(); }
 });

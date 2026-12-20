@@ -178,6 +178,8 @@ SCREENS.home = function () {
   if (ch) out += h2('Charts') + '<div class="hmcharts">' + ch + '</div>';
   /* beta 1.61 (Mauro, 17/12: "qui devo mettere general"; "mettiamo weekly?"): Home is General, Overview is Weekly; all the weeks together moved here */
   out += fold('general', 'All the weeks together', 'school days and holidays apart', generalCard(db, cs, t));
+  /* beta 1.62: the store room of dry food and cleaning */
+  out += '<button class="cyp-btn cyp-btn--block pago" data-a="paOpen">' + ic('food') + '<span><b>Store room</b> <span class="muted">' + esc(paLine(db)) + '</span></span></button>';
   return out + '<div class="two">' + btn('This week, canteen by canteen', 'data-a="go" data-to="overview"', '', 'cal') + btn('Export all data in Excel', 'data-a="export"', '', 'down') + '</div>' +
     '<p class="small muted center">CYP EAT ' + EAT_VERSION + (S.lastSync ? ' · updated ' + new Date(S.lastSync).toTimeString().slice(0, 5) : '') + '</p>';
 };

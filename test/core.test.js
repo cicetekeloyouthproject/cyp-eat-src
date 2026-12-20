@@ -971,3 +971,24 @@ console.log('core tests 1.56: all passed');
   db = keep; now = keepNow;
 }
 console.log('core tests 1.60: all passed');
+
+/* beta 1.62: the store room of dry food and cleaning */
+(function () {
+  var C = require('../core.js'), db = C.eatNewDb(), now = '2026-12-20T10:00:00Z';
+  var rows = [{ g: 'Food', n: 'Cooking oil 20 l', u: 'cans', usual: 5, have: 4 }, { g: 'Food', n: 'Sugar', u: 'bales', usual: 8, have: 9 }, { g: 'Food', n: 'Tea', u: 'boxes', usual: 1, have: '' }, { n: '', usual: 3, have: 1 }, { n: 'Bad', u: 'x', usual: -2, have: 'abc' }];
+  var op = { kind: 'entry', id: 'pa1', e: { type: 'pantry', centre: 'MIN', date: '2026-12-20', data: { rows: rows, shop: 'Sumaria' }, byName: 'Mauro', at: now } };
+  var eq = function (a, b, m) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error('1.62 ' + m + ': ' + JSON.stringify(a) + ' / ' + JSON.stringify(b)); };
+  eq(C.eatApply(db, 'entry', op, now).error, 'rights', 'who counts cannot write the store room');
+  eq(C.eatApply(db, 'delivery', op, now).error, 'rights', 'deliveries cannot write the store room');
+  eq(C.eatApply(db, 'admin', { kind: 'entry', id: 'pa0', e: { type: 'pantry', centre: 'LUI', date: '2026-12-20', data: { rows: rows } } }, now).error, 'rights', 'only the centre of the store room');
+  eq(C.eatApply(db, 'admin', op, now).ok, true, 'the office writes it');
+  var e = C.eatPantry(db, '2026-12-20'); eq(e.data.rows.length, 4, 'a row without a name is dropped');
+  eq(e.data.rows[3], { n: 'Bad', u: 'x', g: '', usual: null, have: null }, 'a wrong number is empty');
+  var st = C.eatPantryState(e.data.rows);
+  eq([st.order, st.enough, st.open], [1, 1, 2], 'state'); eq(st.rows[0].need, 1, 'oil: 5 - 4'); eq(st.rows[1].need, 0, 'never below zero'); eq(st.rows[2].need, null, 'not counted');
+  eq(C.eatPantry(db, '2026-12-19'), null, 'no count before');
+  C.eatApply(db, 'admin', { kind: 'entry', id: 'pa2', e: { type: 'pantry', centre: 'MIN', date: '2026-12-10', data: { rows: [{ n: 'Old', usual: 1, have: 0 }] }, at: now } }, now);
+  eq(C.eatPantry(db, '2026-12-20').data.rows[0].n, 'Cooking oil 20 l', 'the last count by date');
+  eq(C.eatPantryStart().length, C.EAT_PANTRY.length, 'first list'); eq(C.eatPantryState(C.eatPantryStart()).open, 14, 'first list not counted');
+  console.log('core tests 1.62: all passed');
+})();
