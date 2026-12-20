@@ -1111,6 +1111,7 @@ A.step = function (el) {
 };
 function liveUpdate() {
   var fxt = document.querySelector('[data-fxtot]'); if (fxt && S.scr === 'people') { var fc = document.createElement('div'); fc.innerHTML = fixedCards(view(), S.sess.centre); var nt = fc.querySelectorAll('[data-fxtot]'), ot = document.querySelectorAll('[data-fxtot]'); for (var fi = 0; fi < ot.length && fi < nt.length; fi++) ot[fi].innerHTML = nt[fi].innerHTML; }
+  var mck = document.getElementById('mck'); if (mck && S.scr === 'before') mck.innerHTML = meatCheck(view());
   var pcm = document.getElementById('pcm'); if (pcm && S.scr === 'before') { var hadW = document.activeElement && document.activeElement.id === 'pcw'; pcm.innerHTML = cookedMatch(view()); if (hadW) { var w9 = document.getElementById('pcw'); if (w9) w9.focus(); } }
   if (S.scr === 'endweek' || S.scr === 'startweek') view().items.forEach(function (it) { var cv = document.getElementById('cv_' + it.id); if (cv) cv.innerHTML = countConvLine(it); });
   var bal = document.getElementById('bal'); if (bal && S.scr === 'after') { bal.innerHTML = balanceHtml(); var prn = eatNum(S.f.q.pr), pfs = document.querySelectorAll('[data-q^="pf_"]'); for (var pi = 0; pi < pfs.length; pi++) pfs[pi].placeholder = prn == null ? 0 : Math.round(prn); }

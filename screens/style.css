@@ -312,4 +312,6 @@ a.hmwd__col { text-decoration: none; color: inherit; }
 .patab__h { border-top: 0; color: var(--ink-muted); font-size: var(--text-small, .875rem); }
 .palist { margin: 0; padding-left: 1.2em; } .palist li { padding: 2px 0; }
 .pago { justify-content: flex-start; text-align: left; }
+.mck .cyp-banner { margin: 4px 0 12px; font-weight: 400; }
+.mck .cyp-banner b { font-weight: 700; }
 </style>

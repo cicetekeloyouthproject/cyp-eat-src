@@ -189,10 +189,10 @@ function cookedCard(db) {
 }
 /* beta 1.61 (comment of Giovanni, 17/12, Minsundu: "Small pieces"; Mauro 20/12: 350 portions cut from 39 kg of pork; eggs "tra 1 uovo e 1 uovo e
    mezzo"): with the portions cooked and the protein taken out written, the protein a portion against the reference (pork 180 g, a chicken in 8
-   pieces, 1 egg), before the kitchen cuts it */
+   pieces, 1 egg), before the kitchen cuts it. Beta 1.63 (Mauro 20/12: "subito visibile a chi encoda, non sopra, bensi sotto al numero dei
+   polli"): a coloured line right under the last of pork, chicken and eggs (`mck`), no longer under the portions cooked */
 function meatCheck(db) {
-  var n = eatNum(S.f.q.pc); if (!(n > 0)) return '';
-  var refP = 0, parts = [], one = null;
+  var n = eatNum(S.f.q.pc), refP = 0, parts = [], one = null;
   ['prk', 'chk', 'egg'].forEach(function (id) {
     var it = eatItem(db, id), q = eatNum(S.f.q[id]), u = (S.f.u || {})[id]; if (!it || !(q > 0) || u === 'portion' || u === 'alt') return;
     var c = eatConv(it, q, u || 'unit'), size = eatRefSize(db, id, S.date); if (c.unit == null || !(size > 0)) return;
@@ -200,16 +200,17 @@ function meatCheck(db) {
     parts.push(id === 'egg' ? nf(c.unit * it.per) + ' eggs' : (it.unit === 'kg' ? fmt(c.unit) + ' kg of ' + it.name.toLowerCase() : qtyUnit(c.unit, it.unit)));
   });
   if (!parts.length) return '';
+  if (!(n > 0)) return '<p class="small muted">Write the portions cooked today, at the top of the page, to check the size of a portion.</p>';
   var r = refP / n, enough = Math.floor(refP), what = parts.join(' and ') + ' for ' + plural(n, 'portion', 'portions'), per;
   if (one && one.id === 'prk') per = ': ' + Math.round(one.unit * 1000 / n) + ' g a portion. The reference is ' + Math.round(one.size * 1000) + ' g';
   else if (one && one.id === 'egg') per = ': ' + fmt(Math.round(one.unit * one.it.per / n * 10) / 10) + ' eggs a portion. The reference is 1 to 1.5 eggs';
   else if (one && one.id === 'chk') per = ': ' + fmt(Math.round(one.unit / one.size / n * 10) / 10) + ' pieces a portion. The reference is 1 piece, a chicken in ' + Math.round(1 / one.size);
   else per = ': enough for ' + nf(enough) + ' portions at the reference';
-  if (r >= 0.9) return '<p class="small">' + tag('ok', 'Protein') + ' ' + esc(what + per) + '.</p>';
-  return '<p>' + tag(r <= 0.7 ? 'danger' : 'warn', 'Small portions') + ' ' + esc(what + per) + '. This is enough for about ' + nf(enough) + ' portions. Tell the cooks the size of a portion, or cook fewer portions.</p>';
+  if (r >= 0.9) return banner('ok', '<b>Protein: enough.</b> ' + esc(what + per) + '.');
+  return banner(r <= 0.7 ? 'danger' : 'warn', '<b>Small portions.</b> ' + esc(what + per) + '. This is enough for about ' + nf(enough) + ' portions. Tell the cooks the size of a portion, or cook fewer portions.', 'alert');
 }
 function cookedMatch(db) {
-  var pp = planPortions(db, S.sess.centre, S.date), n = eatNum(S.f.q.pc), mc = meatCheck(db);
+  var pp = planPortions(db, S.sess.centre, S.date), n = eatNum(S.f.q.pc), mc = '';
   if (!pp) return small('No menu of the week for today.') + mc;
   var line = 'Menu of the week: ' + plural(pp.tot, 'portion', 'portions') + ' (' + esc(pp.words) + ').';
   if (n == null) return small(line);

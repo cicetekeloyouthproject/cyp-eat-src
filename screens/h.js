@@ -31,12 +31,13 @@ SCREENS.menu = function () {
   }).join('') + btn('Next: quantities for today', 'data-a="saveMenu"', 'primary block') + skipBtn('menu');
 };
 function foodRowsHtml(f, after) {
-  var db = view(), out = '';
+  var db = view(), out = '', lastProt = f.rows.filter(function (id) { return id === 'prk' || id === 'chk' || id === 'egg'; }).pop();
   f.rows.forEach(function (id) {
     var it = eatItem(db, id); if (!it) return;
     var un = rowUnit(it, f.u[id]), ut = un === 'portion' ? 'portions' : unitName(it, un), size = f.ps ? f.ps[id] : null;
     out += qRow(id, (id === 'veg' && f.vegName ? f.vegName : it.name), ut, f.q[id], !!f.nc[id], un === 'portion' ? 1 : stepOf(ut), after ? afterTog(it, f.u[id], size) : unitTog(it, f.u[id]));
     if (id === 'chk' && !(after && un === 'portion')) out += qRow('pcs', after ? 'Chicken pieces left' : 'Chicken pieces cut', 'pieces', f.q.pcs, !!f.nc.pcs, 1);
+    if (!after && id === lastProt) out += '<div id="mck" class="mck">' + meatCheck(db) + '</div>';
   });
   return out;
 }
