@@ -14,6 +14,8 @@ SCREENS.deliveries = function () {
         : row('', 'No. ' + no, 'Not saved', btn('Cancelled or torn', 'data-a="noteVoidAsk" data-no="' + no + '"'));
     }).join('')));
   }
+  /* beta 1.65: the bin of the delivery notes, for the office: a note removed by mistake comes back as it was */
+  if (S.sess.mode === 'admin') out += trashCard(db);
   var any = false;
   places(db).forEach(function (c) {
     var ns = notes.filter(function (n) { return eatNoteHas(n, c.id); }); if (!ns.length) return; any = true;
@@ -137,3 +139,14 @@ SCREENS.endweek = countScreen;
 /* ---------- the week of one centre: stock at the start, deliveries, stock at the end ---------- */
 function lastLine(n) { var d = n.data.days; return d ? 'for ' + plural(d, 'day', 'days') + (d > 1 ? ', to ' + dayName(eatNoteUntil(n)) : '') : ''; }
 /* the week of one centre: the deliveries (saved by the deliveries person), the stock at the end of the week, the balance */
+
+function trashCard(db) {
+  var tr = eatNoteTrash(db, noteBin()); if (!tr.length) return '';
+  var rows = tr.slice(0, 20).map(function (t) {
+    var o = t.off, p = t.prev, when = dayName(String(o.saved || o.at).slice(0, 10)) + (o.byName ? ', ' + esc(o.byName) : '');
+    if (!p) return row('', 'No. ' + esc(t.no) + ' · ' + esc(centreName(o.centre)), (o.data.remark ? esc(o.data.remark) + ' · ' : '') + 'Marked on ' + when + '. If you find it in the booklet, save it as usual.');
+    return row('', 'No. ' + esc(t.no) + ' · ' + esc(centreName(p.centre)) + ' · ' + dayName(p.date), esc(noteItems(db, p.data.q || {})) + ' · Removed on ' + when, btn('Restore', 'data-a="noteBack" data-no="' + esc(t.no) + '"'));
+  }).join('');
+  return fold('trash', 'Removed notes', plural(tr.length, 'note', 'notes'), card('<p class="small muted">A note removed by mistake: tap Restore and it comes back with its food, its place and its day.</p>' + list(rows)), true);
+}
+function noteBin() { return (S.server && S.server.bin) || []; }

@@ -314,4 +314,63 @@ a.hmwd__col { text-decoration: none; color: inherit; }
 .pago { justify-content: flex-start; text-align: left; }
 .mck .cyp-banner { margin: 4px 0 12px; font-weight: 400; }
 .mck .cyp-banner b { font-weight: 700; }
+
+/* ===== beta 1.65: the look of CYP EDU 1.65 (look.js) ===== */
+/* one light bar: the logo without its box, the place after a thin line, quiet round buttons */
+.cyp-appbar{background:var(--surface);color:var(--ink);box-shadow:inset 0 -1px 0 var(--line);gap:var(--space-3)}
+.cyp-appbar__plate{background:transparent;padding:0;border-radius:0}
+.cyp-appbar__where{color:var(--ink);font:500 18px/24px var(--font-display);padding-left:var(--space-3);border-left:1px solid var(--line)}
+.cyp-appbar__action{color:var(--ink-muted);border-radius:50%;width:48px;height:48px;margin:0 -4px}
+.cyp-appbar__action:hover{background:var(--surface-soft);color:var(--ink)}
+.cyp-appbar__action .cyp-icon{width:22px;height:22px}
+.cyp-appbar :focus-visible,.cyp-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.eat-home{border-radius:8px}
+/* Saved for a moment after a save; Sending, Slow, Not sent and Offline stay */
+.cyp-appbar__sync{color:var(--ink-muted);font:600 13px/16px var(--font-text);padding:4px 8px;border-radius:999px}
+.cyp-appbar__sync .cyp-icon{width:16px;height:16px}
+.cyp-appbar__sync.lk-ok{opacity:0;pointer-events:none;width:0;padding:0;overflow:hidden;margin:0}
+.cyp-appbar__sync.lk-ok.lk-fresh{width:auto;padding:4px 8px;overflow:visible;color:var(--ok);animation:lkSaved 2.6s ease forwards}
+.cyp-appbar__sync.lk-send{color:var(--blue)}
+.cyp-appbar__sync.lk-err{color:var(--danger);background:var(--danger-soft)}
+.cyp-appbar__sync.lk-off{color:var(--warn);background:var(--warn-soft)}
+@keyframes lkSaved{0%{opacity:0}8%{opacity:1}70%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.cyp-appbar__sync.lk-ok.lk-fresh{animation:none;opacity:1}}
+/* the account menu on the initials */
+.hdme{position:relative;flex:none}
+.hdme > summary{list-style:none;cursor:pointer;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:var(--on-dark);font:600 14px/1 var(--font-text);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line)}
+.hdme > summary::-webkit-details-marker{display:none}
+.hdme > summary .cyp-icon{width:20px;height:20px}
+.hdme > summary:hover{background:var(--navy)}
+.hdmein{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:260px;display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-4);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(20,33,61,.16)}
+.hdmein b{font:600 15px/20px var(--font-text)}
+.hdmein small{font:400 13px/18px var(--font-text);color:var(--ink-muted)}
+.hdmein .lk-out{margin-top:var(--space-3);border-radius:999px;justify-content:center;gap:var(--space-2)}
+/* back and forward of a computer, left of the logo */
+.lk-hist{display:inline-flex;gap:2px;flex:none}
+.lk-arr{width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:var(--ink-muted);display:grid;place-items:center;cursor:pointer;padding:0}
+.lk-arr:hover{background:var(--surface-soft);color:var(--ink)}
+.lk-arr .cyp-icon{width:20px;height:20px}
+/* the main menu of a computer: normal case, blue line under the page */
+.cyp-nav{background:var(--surface);border-bottom:1px solid var(--line);padding:0 var(--space-4)}
+.cyp-nav a{color:var(--ink-muted);font:500 15px/20px var(--font-display);text-transform:none;letter-spacing:0;min-height:48px;border-bottom:3px solid transparent}
+.cyp-nav a:hover{color:var(--ink);background:var(--surface-soft)}
+.cyp-nav a[aria-current]{color:var(--blue);font-weight:700;border-bottom-color:var(--blue)}
+/* the Back of a page: a small arrow left of the title */
+.lk-head{display:flex;align-items:center;gap:var(--space-2)}
+.lk-head .lk-title{flex:1 1 auto;min-width:0}
+.lk-head .lk-title > *{margin:0}
+.lk-head .place{flex:1 1 auto}
+.cyp-btn.pgback{flex:none;margin-left:-12px!important;width:48px;height:48px;min-height:48px;min-width:48px;padding:0;margin:0;border:0;border-radius:50%;background:transparent;color:var(--ink);display:grid;place-items:center;box-shadow:none}
+.cyp-btn.pgback:hover{background:var(--surface-band)}
+.cyp-btn.pgback .cyp-icon{width:24px;height:24px;margin:0}
+.lk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* cards stand out from the page; one focus ring; boxes of text grow */
+.cyp-card{border-color:#c9d2e0;box-shadow:0 1px 2px rgba(20,33,61,.06)}
+textarea.cyp-input{resize:none}
+@media (max-width:520px){
+  .cyp-appbar{gap:var(--space-2);padding-left:calc(12px + env(safe-area-inset-left));padding-right:calc(12px + env(safe-area-inset-right))}
+  .cyp-appbar__where{font-size:16px;padding-left:var(--space-2)}
+  .hdmein{position:fixed;left:12px;right:12px;top:calc(var(--bar-height) + env(safe-area-inset-top));min-width:0}
+}
+@media print{.hdme,.lk-hist{display:none!important}}
 </style>

@@ -5,7 +5,10 @@ code = base64.urlsafe_b64encode((B + '/db|testkey').encode()).decode().rstrip('=
 urllib.request.urlopen(B + '/__reset').read()
 errors = []
 def shot(p, name): p.screenshot(path='/tmp/eat_%s.png' % name, full_page=True)
-def tapt(p, text, exact=True): p.get_by_role('button', name=text, exact=exact).first.click(); p.wait_for_timeout(120)
+def tapt(p, text, exact=True):
+    b = p.get_by_role('button', name=text, exact=exact)
+    if not b.count(): b = p.get_by_role('button', name='Back to ' + text, exact=exact)   # beta 1.65: the Back of a page is an arrow named "Back to <page>"
+    b.first.click(); p.wait_for_timeout(120)
 def pin(p, digits, start=True):
     # the keypad takes 4 digits; OK checks them
     for d in digits[:4]: p.locator('.keys button[data-k="%s"]' % d).click()
@@ -43,7 +46,7 @@ def today(p, centre=None):
     # before counting: the calendar, and the day confirmed
     dayOpen(p); t = body(p); assert p.locator('h1:text-is("Choose the day")').count() == 1 and 'November 2026' in t and 'Thu 19 Nov · today' in t and 'Tap: +1' not in t, t[:400]
     p.locator('[data-a="dayConfirm"]').click(); p.wait_for_timeout(150)
-def signout(p): p.locator('[data-a="switchAsk"]').click(); p.wait_for_timeout(200)   # beta 1.7: top right, back to the three accesses
+def signout(p): p.locator('.hdme summary').click(); p.wait_for_timeout(100); p.locator('[data-a="switchAsk"]').click(); p.wait_for_timeout(200)   # beta 1.7: back to the three accesses; beta 1.65: in the menu of the initials
 def pick(p, sel, value): p.select_option(sel, value); p.wait_for_timeout(120)
 # a small JPEG for the photo of a delivery note
 JPG = '/tmp/eat_note.jpg'
@@ -177,7 +180,7 @@ with sync_playwright() as pw:
     dayOpen(p); t = body(p); assert 'Take a photo of the delivery note' in t and p.inner_text('.cyp-appbar__where') == 'Deliveries', t[:400]
     assert p.evaluate("backTarget()") == 'snap'
     # the bar holds only the wordmark, the place and the state: Sign out and Comment are under More
-    assert p.locator('.hdr button').count() == 3 and p.locator('.hdr button.eat-home').count() == 1 and p.locator('.hdr button.cyp-appbar__action').count() == 2   # beta 1.7: Comment and Change access, no More
+    assert p.locator('.hdr button').count() == 3 and p.locator('.hdr button.eat-home').count() == 1 and p.locator('.hdr button.cyp-appbar__action').count() == 1 and p.locator('.hdr .hdme [data-a="switchAsk"]').count() == 1   # beta 1.7: Comment and Change access, no More; beta 1.65: Change access in the menu of the initials
     shot(p, '20_deliver_start')
     # the page is redrawn while the camera is open (a sync): the first photo must not be lost
     # beta 1.8 (butchery, 26/11: reading slow or failing): the form opens at once with the photo; the reading only fills what is empty
@@ -250,10 +253,10 @@ with sync_playwright() as pw:
     dayOpen(p); t = body(p); assert 'Choose the centre' in t and 'Holy Family' not in t and 'Last time' not in t, t[:500]  # a place is not a canteen
     tapt(p, 'Minsundu', exact=False)
     assert p.locator('nav').count() == 1 and p.locator('.cal .tod [data-d="2026-11-19"]:checked').count() == 1 and p.locator('.cal [data-d="2026-11-20"]').is_disabled()
-    assert p.inner_text('.cyp-appbar__where') == 'Minsundu, lunch' and p.locator('.hdr button').count() == 3 and p.locator('.hdr button.cyp-appbar__action').count() == 2 and p.locator('nav a').all_inner_texts() == ['Portions', 'Daily', 'Weekly']
+    assert p.inner_text('.cyp-appbar__where') == 'Minsundu, lunch' and p.locator('.hdr button').count() == 3 and p.locator('.hdr button.cyp-appbar__action').count() == 1 and p.inner_text('.hdme summary') == 'AT' and p.locator('nav a').all_inner_texts() == ['Portions', 'Daily', 'Weekly']
     # the app bar: the wordmark on its plate, the state of the data with its word; nothing wider than the phone
     assert p.evaluate("(() => { const i = document.querySelector('.cyp-appbar__plate img'); return [i.closest('button').getAttribute('aria-label'), Math.round(i.getBoundingClientRect().height), i.naturalWidth > 0]; })()") == ['CYP EAT: back to the first page', 28, True] and p.inner_text('.cyp-appbar__sync') in ('Saved', 'Sending')
-    assert p.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and p.evaluate("getComputedStyle(document.querySelector('.cyp-appbar')).backgroundColor") == 'rgb(10, 42, 92)'
+    assert p.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and p.evaluate("getComputedStyle(document.querySelector('.cyp-appbar')).backgroundColor") == 'rgb(255, 255, 255)'   # beta 1.65: the light bar of CYP EDU
     assert 'Change the centre' in body(p) and 'Yes, count Thu 19 Nov · Minsundu' in body(p)
     tapt(p, 'Change the centre'); assert 'Choose the centre' in body(p); p.locator('[data-a="pickCentre"][data-id="MIN"]').click(); p.wait_for_timeout(150)
     shot(p, '04a_daypick'); today(p)
@@ -588,7 +591,7 @@ with sync_playwright() as pw:
     # after the comment the person is back on the page the comment is about
     assert 'Comment saved. Thank you.' in body(p) and p.locator('.tap').count() == 1 and p.locator('nav a[aria-current]').inner_text() == 'Portions'
     # the speech bubble at the top right (Mauro, 24/11): a comment in one tap, saved with the page it is on, and the page stays
-    assert p.locator('.cyp-appbar .cyp-appbar__action').count() == 2 and p.locator('.cyp-appbar [data-a="comment"]').bounding_box()['width'] >= 48 and p.locator('.cyp-appbar [data-a="switchAsk"]').bounding_box()['width'] >= 48
+    assert p.locator('.cyp-appbar .cyp-appbar__action').count() == 1 and p.locator('.cyp-appbar [data-a="comment"]').bounding_box()['width'] >= 48 and p.locator('.cyp-appbar .hdme summary').bounding_box()['width'] >= 44
     p.locator('.cyp-appbar [data-a="comment"]').click(); p.wait_for_timeout(150); assert p.locator('#ct').count() == 0
     # beta 1.54 (Mauro, 9/12, "select the part i am commenting on like cyp edu"): a tap on a part of the page opens the comment with its words
     p.locator('nav a[aria-current]').click(); p.wait_for_timeout(150); assert p.locator('#ct').count() == 1 and p.inner_text('[data-cmon]') == 'Portions' and p.locator('#cmbar').count() == 0

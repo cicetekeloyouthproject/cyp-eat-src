@@ -110,7 +110,7 @@ function sync() {
   var mine = S.queue.filter(qMine), c0 = (mine[0] && mine[0].qcred) || S.sess.cred, ops = [], sent = {};
   for (var qi = 0; qi < mine.length && ops.length < 40; qi++) { if ((mine[qi].qcred || S.sess.cred) !== c0) break; ops.push(mine[qi]); }
   ops.forEach(function (o) { sent[o.id] = 1; });
-  var full = S.fullNext;
+  var full = S.fullNext || (S.sess.mode === 'admin' && !KV.get('bin165')); /* beta 1.65: one full reading brings the old versions of the notes */
   /* beta 1.36: a request that never answers (weak network, Ndola 2/12) gives up after SYNC_MS; before, it left S.syncing on and nothing
      more was sent until the app was opened again. A change sent twice is harmless: each one has its id and its key */
   return post({ action: 'sync', mode: S.sess.mode, cred: c0, since: full || !S.server ? 0 : S.server.rev || 0, ops: ops }, window.SYNC_MS || 60000).then(function (res) {
@@ -139,6 +139,11 @@ function sync() {
       sv.comments = sv.comments || [];
       (res.comments || []).forEach(function (c) { if (cId[c.id] != null) sv.comments[cId[c.id]] = c; else sv.comments.push(c); });
     }
+    /* beta 1.65: the old versions of the delivery notes stay apart, for the bin of the removed notes (Restore) */
+    var bin = res.full ? [] : (sv.bin || []), bid = {}; bin.forEach(function (e, i) { bid[e.id] = i; });
+    sv.entries.forEach(function (e) { if (e.del && e.type === 'note' && e.data && !e.data.off) { if (bid[e.id] != null) bin[bid[e.id]] = e; else { bid[e.id] = bin.length; bin.push(e); } } });
+    sv.bin = bin.sort(function (a, b) { return String(b.saved || b.at) < String(a.saved || a.at) ? -1 : 1; }).slice(0, 100);
+    if (res.full) KV.set('bin165', 1);
     /* deleted copies are only needed to replace older ones: drop them on the phone */
     sv.entries = sv.entries.filter(function (e) { return !e.del; });
     sv.rev = res.rev; sv.settings = res.settings; sv.names = res.names; sv.centres = res.centres; sv.items = res.items; sv.empty = false;

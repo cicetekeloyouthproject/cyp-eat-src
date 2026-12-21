@@ -992,3 +992,19 @@ console.log('core tests 1.60: all passed');
   eq(C.eatPantryStart().length, C.EAT_PANTRY.length, 'first list'); eq(C.eatPantryState(C.eatPantryStart()).open, 14, 'first list not counted');
   console.log('core tests 1.62: all passed');
 })();
+/* beta 1.65: the bin of the delivery notes */
+(function () {
+  var db = C.eatNewDb(), now = '2026-12-21T08:00:00Z';
+  var put = function (data, at, id) { return C.eatApply(db, 'admin', { kind: 'entry', id: id, e: { type: 'note', centre: 'MIN', date: '2026-12-18', meal: '', data: data, byName: 'Mauro', at: at } }, at); };
+  assert.ok(put({ no: '73930', q: { chk: 4, prk: 34 }, recv: 'Linda', parts: [{ to: 'NKW', name: 'Nkwazi Centre', q: { chk: 1 } }] }, '2026-12-18T09:00:00Z', 't1').ok);
+  assert.equal(C.eatNoteTrash(db).length, 0);
+  assert.ok(put({ no: '73930', q: { chk: 4, prk: 34 }, off: true }, '2026-12-21T07:00:00Z', 't2').ok);
+  var tr = C.eatNoteTrash(db); assert.equal(tr.length, 1); assert.equal(tr[0].prev.data.q.prk, 34); assert.equal(tr[0].prev.data.recv, 'Linda'); assert.equal(tr[0].prev.data.parts[0].to, 'NKW');
+  var d = JSON.parse(JSON.stringify(tr[0].prev.data)); delete d.off;
+  assert.ok(put(d, '2026-12-21T07:05:00Z', 't3').ok);
+  assert.equal(C.eatNoteTrash(db).length, 0); assert.equal(C.eatNote(db, '73930').data.q.chk, 4); assert.equal(C.eatNote(db, '73930').data.off, false);
+  /* a number marked cancelled or torn has no food to bring back */
+  assert.ok(C.eatApply(db, 'admin', { kind: 'entry', id: 't4', e: { type: 'note', centre: 'MIN', date: '2026-12-18', meal: '', data: { no: '73931', q: {}, remark: 'Cancelled or torn in the booklet', off: true }, at: now } }, now).ok);
+  tr = C.eatNoteTrash(db); assert.equal(tr.length, 1); assert.equal(tr[0].prev, null);
+  console.log('core tests 1.65: all passed');
+})();

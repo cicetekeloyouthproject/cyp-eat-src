@@ -1239,6 +1239,14 @@ A.noteOffDo = function () {
   if (old) queueNote(old.centre, old.date, { no: old.data.no, q: old.data.q, days: old.data.days, remark: old.data.remark, recv: old.data.recv, off: true });
   var no = S.f.orig; if (S.sess.mode === 'delivery') { S.dv = { step: 'start' }; go('deliver'); } else go('deliveries'); S.good = 'Note ' + no + ' removed.'; render();
 };
+/* beta 1.65: Restore in the bin of the removed notes (trashCard, j.js) */
+A.noteBack = function (el) {
+  var no = el.getAttribute('data-no'), t = eatNoteTrash(view(), noteBin()).filter(function (x) { return String(x.no) === String(no); })[0];
+  if (!t || !t.prev) return;
+  var d = JSON.parse(JSON.stringify(t.prev.data)); delete d.off;
+  queueNote(t.prev.centre, t.prev.date, d);
+  S.good = 'Note ' + no + ' restored.'; S.keepScroll = true; render();
+};
 A.countWhen = function (el) { S.f.when = el.getAttribute('data-w'); S.keepScroll = true; render(); };
 A.saveCount = function () {
   var db = view(), f = S.f, miss = db.items.filter(function (it) { return it.stock && !f.nc[it.id] && eatNum(f.q[it.id]) == null && !eatNum(f.q['x_' + it.id]); }).map(function (it) { return it.name; });

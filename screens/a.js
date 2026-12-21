@@ -138,15 +138,16 @@ function whereText() { var m = S.sess.mode; return m === 'admin' ? 'Overview' : 
 function topBar() {
   if (!S.sess) return '';
   /* beta 1.37: the photos waiting count too; a slow connection and an answer of the database that is not yes are said */
-  var wait = waitingCount(), st = !S.online ? ['wifioff', 'Offline'] : (S.syncErr && wait ? ['alert', 'Not sent'] : (wait ? ['sync', S.slowNet ? 'Slow' : 'Sending'] : ['okc', 'Saved']));
-  return '<header class="hdr"><div class="cyp-appbar cyp-appbar--fixed">' +
+  var wait = waitingCount(), st = !S.online ? ['wifioff', 'Offline', 'off'] : (S.syncErr && wait ? ['alert', 'Not sent', 'err'] : (wait ? ['sync', S.slowNet ? 'Slow' : 'Sending', 'send'] : ['okc', 'Saved', 'ok']));
+  /* beta 1.65 (the look of CYP EDU 1.65): a light bar, back and forward on a computer, the account menu on the initials */
+  return '<header class="hdr"><div class="cyp-appbar cyp-appbar--fixed">' + lookHist() +
     /* beta 1.29 (Mauro, 1/12: "quando premi sul logo in alto a sinistra devo ritornare in home"): the wordmark opens the first page of the access */
     '<button class="eat-home" data-a="home" aria-label="CYP EAT: back to the first page"><span class="cyp-appbar__plate"><img src="' + LOGO + '" alt="" width="133" height="28"></span></button><span class="cyp-appbar__where">' + esc(whereText()) + '</span>' +
     /* Comment: the only button of the bar, before the sync state, one tap from any page (AppBar, 24/11). More > Comment does the same */
     '<button class="cyp-appbar__action" data-a="comment" aria-label="Comment">' + ic('msg') + '</button>' +
-    /* beta 1.7 (comment of 26/11 from the overview): back to the page with the three accesses, top right; the More page is gone */
-    '<button class="cyp-appbar__action" data-a="switchAsk" aria-label="Change access: back to the first page">' + ic('logout') + '</button>' +
-    (S.cfg ? '<span class="cyp-appbar__sync" role="status">' + ic(st[0]) + '<span class="synct">' + st[1] + '</span></span>' : '') + '</div>' + (WIDE.matches && hasNav() ? navBar(true) : '') + '' +
+    (S.cfg ? '<span class="cyp-appbar__sync ' + lookSync(st[2]) + '" role="status">' + ic(st[0]) + '<span class="synct">' + st[1] + '</span></span>' : '') +
+    /* beta 1.7 (comment of 26/11): Change access, back to the page with the three accesses; since beta 1.65 in the menu of the initials */
+    lookMe() + '</div>' + (WIDE.matches && hasNav() ? navBar(true) : '') + '' +
     (S.cfg && !S.online ? banner('warn', 'No internet. Saved on this ' + deviceWord() + '. It sends when internet is back.' + (wait ? ' ' + wait + ' to send.' : '')) : '') +
     (S.cfg && S.online && S.syncErr && wait ? banner('danger', wait + ' not sent: the database answered "' + esc(S.syncErr) + '". The app tries again. If it stays, tell the office.') : '') + '</header>';
 }
@@ -165,7 +166,7 @@ function navItems() {
 function navOn() { var s = S.scr, m = S.sess.mode; if (m === 'admin' && S.oe) return NAV[s] === 'people' || NAV[s] === 'today' ? NAV[s] : 'ovday'; if (m === 'admin') return s === 'settings' || s === 'setsec' ? 'settings' : (s === 'home' || s === 'pantry' ? 'home' : 'overview'); if (m === 'delivery') return s === 'snap' ? 'snap' : 'deliver'; return NAV[s]; }
 function navBar(wide) {
   if (!navItems().length) return '';
-  var on = navOn(), links = navItems().map(function (x) { return '<a href="#" class="navi' + (wide ? ' label-caps' : '') + '" data-a="go" data-to="' + x[0] + '"' + (x[0] === on ? ' aria-current="page"' : '') + '>' + (wide ? '' : ic(x[2])) + x[1] + '</a>'; }).join('');
+  var on = navOn(), links = navItems().map(function (x) { return '<a href="#" class="navi" data-a="go" data-to="' + x[0] + '"' + (x[0] === on ? ' aria-current="page"' : '') + '>' + (wide ? '' : ic(x[2])) + x[1] + '</a>'; }).join('');
   return wide ? '<nav class="cyp-nav" aria-label="Main">' + links + '</nav>' : '<nav class="cyp-tabbar cyp-tabbar--fixed" aria-label="Main">' + links + '</nav>';
 }
 /* what went wrong or is missing (danger), and what was saved (ok) */
@@ -205,6 +206,7 @@ function render() {
   /* beta 1.41: Back and the place on one line, so the work of the page starts higher */
   var mn = app.querySelector('main'), pl = mn && mn.querySelector(':scope > p.place'), bk = mn && mn.querySelector(':scope > .bk');
   if (pl && bk && (pl.nextElementSibling === bk || bk.nextElementSibling === pl)) { var ph = document.createElement('div'); ph.className = 'pagehead'; mn.insertBefore(ph, pl.nextElementSibling === bk ? pl : bk); ph.appendChild(bk); ph.appendChild(pl); }
+  lookAfter(mn);
   if (!S.modal) { var af = app.querySelector('[data-focus]'); if (af) { try { af.focus({ preventScroll: true }); } catch (e) {} } }
 }
 /* new data from the database: do not redraw under someone who is typing */

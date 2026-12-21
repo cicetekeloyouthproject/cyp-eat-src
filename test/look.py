@@ -51,9 +51,9 @@ with sync_playwright() as pw:
         nav(p, 'week'); look(p, '10_week', tag); p.locator('.step[data-to="endweek"]').click(); look(p, '11_endweek', tag)
         nav(p, 'today'); p.locator('.step[data-to="after"]').click(); look(p, '12_leftovers', tag); nav(p, 'today')
         p.locator('[data-a="comment"]').click(); look(p, '13a_comment_pick', tag); p.mouse.click(180, 320); look(p, '13_comment', tag); p.locator('[data-a="modalClose"]').click()
-        p.locator('[data-a="switchAsk"]').click(); p.wait_for_timeout(200)
+        p.locator('.hdme summary').click(); p.wait_for_timeout(100); p.locator('[data-a="switchAsk"]').click(); p.wait_for_timeout(200)
         p.locator('[data-a="mode"][data-m="delivery"]').click(); pin(p, '5555'); look(p, '13b_snap', tag); p.locator('main [data-to="deliver"]').click(); p.wait_for_timeout(150); look(p, '14_deliver', tag); p.locator('main .bk').click(); p.wait_for_timeout(150); p.locator('[data-a="dvHand"]').click(); look(p, '15_note', tag)
-        p.locator('[data-a="switchAsk"]').click(); p.wait_for_timeout(200)
+        p.locator('.hdme summary').click(); p.wait_for_timeout(100); p.locator('[data-a="switchAsk"]').click(); p.wait_for_timeout(200)
         p.locator('[data-a="mode"][data-m="admin"]').click(); pin(p, '9876', start=False); look(p, '16a_home', tag); p.locator('nav [data-to="overview"]').click(); p.wait_for_timeout(300); look(p, '16_overview', tag)
         # beta 1.30: a canteen is a page, a day of a canteen is a page
         p.locator('a.ovc[data-id="MIN"]').click(); look(p, '17_overview_centre', tag); p.locator('main .ovdays [data-a="ovDay"], main tr[data-a="ovDay"]').nth(3).click(); look(p, '17b_overview_day', tag)
