@@ -453,6 +453,7 @@ function defaultMeal() {
   return ms.indexOf('Lunch') >= 0 ? 'Lunch' : ms[0];
 }
 function startSession() {
+  if (S.bridge) { S.scr = 'bridge'; render(); bridgeTick(); return; }   /* beta 1.67: signed in on the old address only to send what waits */
   S.fullNext = true; /* a new sign in reads everything again: the overview also gets the comments */
   S.ovOn = false; S.ovSec = 'plates'; S.ovC = ''; S.from = ''; S.keepF = null;
   S.date = todayStr(); S.today = S.date; S.week = eatMonday(S.date); askDay(false);

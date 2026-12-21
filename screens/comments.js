@@ -392,6 +392,8 @@ function boot() {
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
   readLink();
   if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} }
+  /* beta 1.67: the old address is only a bridge to the new one */
+  if (onOldHome()) return bridgeStart();
   if (!S.cfg) { S.scr = 'nolink'; return render(); }
   if (S.sess) { startSession(); hello(); return; }
   S.scr = 'signin'; render();
