@@ -373,4 +373,7 @@ textarea.cyp-input{resize:none}
   .hdmein{position:fixed;left:12px;right:12px;top:calc(var(--bar-height) + env(safe-area-inset-top));min-width:0}
 }
 @media print{.hdme,.lk-hist{display:none!important}}
+/* beta 1.66: the lines of the other things of a donation */
+.giftline { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.giftline:first-of-type { border-top: 0; padding-top: 0; }
 </style>

@@ -144,7 +144,7 @@ with sync_playwright() as pw:
     # beta 1.15 (Mauro, 30/11): the Deliveries access opens on one button; the page it had is "Notes"
     dayOpen(p); t = body(p); assert p.locator('label.snap-btn[aria-label="Take a photo of the note"]').count() == 1 and 'Write the note by hand' in t and 'gallery' not in t and p.inner_text('.cyp-appbar__where') == 'Deliveries', t[:400]
     # beta 1.18 (Mauro, 30/11): the two choices on the screen, picture | by hand, and no tabs
-    assert p.locator('main button').count() == 3 and p.locator('main [data-a="go"][data-to="deliver"]').count() == 1 and p.locator('main [data-a="installOpen"], main [data-a="install"]').count() == 1 and p.locator('main [data-a="dvHand"]').count() == 1 and p.locator('main label.snap-btn[for="cam"]').count() == 1 and p.locator('nav').count() == 0
+    assert p.locator('main button').count() == 4 and p.locator('main [data-a="giftNew"]').count() == 1 and p.locator('main [data-a="go"][data-to="deliver"]').count() == 1 and p.locator('main [data-a="installOpen"], main [data-a="install"]').count() == 1 and p.locator('main [data-a="dvHand"]').count() == 1 and p.locator('main label.snap-btn[for="cam"]').count() == 1 and p.locator('nav').count() == 0
     hb = p.locator('main [data-a="dvHand"]').bounding_box(); assert hb['height'] >= 0.17 * 740, hb
     bx = p.locator('main label.snap-btn').bounding_box(); assert bx['height'] >= 0.40 * 740 and hb['y'] - (bx['y'] + bx['height']) >= 16 and bx['width'] >= 320, bx
     shot(p, '19_snap_start')

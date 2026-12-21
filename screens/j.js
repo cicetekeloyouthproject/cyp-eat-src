@@ -1,7 +1,7 @@
 SCREENS.deliveries = function () {
   var db = view(), mon = S.week, notes = eatNotes(db, mon, eatAddDays(mon, 6)), gaps = eatNoteGaps(db);
   var out = (S.sess.mode === 'admin' ? backBtn('overview', 'Weekly') : weekLink()) + title('Delivery notes') + '<p class="muted">Copy the delivery notes of Self Reliance once a week, one by one.</p>' + weekBar() +
-    btn('Add a delivery note', 'data-a="noteNew"', 'primary block') + inboxCard();
+    '<div class="two">' + btn('Add a delivery note', 'data-a="noteNew"', 'primary') + btn('Record a donation', 'data-a="giftNew"', '', 'gift') + '</div>' + inboxCard();
   /* beta 1.47 (Mauro, 7/12: "quelle che mi segnali come mancanti non le capisco") */
   if (gaps.length) out += banner('danger', 'Missing notes: ' + gapsText(gaps) + '. The notes before and after these numbers are saved. Find these in the booklet and save them, or ask for a photo.' + (S.sess.mode === 'admin' ? ' A note cancelled or torn in the booklet: mark it below.' : ' Write a torn or cancelled note in a comment.'));
   /* beta 1.61 (Mauro, comment of 18/12: "dammi possibilità di addressare questa cosa: era una bolla cancellata"): the office marks a missing
@@ -15,15 +15,16 @@ SCREENS.deliveries = function () {
     }).join('')));
   }
   /* beta 1.65: the bin of the delivery notes, for the office: a note removed by mistake comes back as it was */
-  if (S.sess.mode === 'admin') out += trashCard(db);
+  if (S.sess.mode === 'admin') out += giftsCard(db) + trashCard(db);
   var any = false;
   places(db).forEach(function (c) {
     var ns = notes.filter(function (n) { return eatNoteHas(n, c.id); }); if (!ns.length) return; any = true;
     var tot = {}; ns.forEach(function (n) { var nq = eatNoteQ(n, c.id); for (var k in nq) tot[k] = (tot[k] || 0) + nq[k]; });
     out += h2(esc(shown(c.name))) + list(ns.map(function (n) {
+      if (eatIsGift(n)) return giftRow(db, n, c.id);
       return linkRow('truck', 'No. ' + esc(n.data.no) + ' · ' + dayName(n.date), esc(noteItems(db, eatNoteQ(n, c.id))) + (n.centre === c.id ? (n.data.parts ? ' · and ' + esc(partsText(db, n.data.parts)) : '') + (lastLine(n) ? ' · ' + esc(lastLine(n)) : '') + (n.data.remark ? ' · ' + esc(n.data.remark) : '') : ' · part of the note for ' + esc(centreName(n.centre))),
         'data-a="noteOpen" data-no="' + esc(n.data.no) + '"'); }).join('') +
-      row('', 'Week', esc(noteItems(db, tot))));
+      (noteItems(db, tot) ? row('', 'Week', esc(noteItems(db, tot))) : ''));
   });
   if (!any) out += '<p class="muted">No delivery notes saved for this week.</p>';
   return out;
@@ -144,6 +145,8 @@ function trashCard(db) {
   var tr = eatNoteTrash(db, noteBin()); if (!tr.length) return '';
   var rows = tr.slice(0, 20).map(function (t) {
     var o = t.off, p = t.prev, when = dayName(String(o.saved || o.at).slice(0, 10)) + (o.byName ? ', ' + esc(o.byName) : '');
+    if (t.gift != null) { var gw = 'Donation · ' + esc(t.gift) + ' · ' + esc(centreName((p || o).centre)) + ' · ' + dayName((p || o).date);
+      return p ? row('', gw, esc(giftWhat(db, p, '')) + ' · Removed on ' + when, btn('Restore', 'data-a="noteBack" data-g="' + esc(t.gid) + '"')) : row('', gw, 'Removed on ' + when); }
     if (!p) return row('', 'No. ' + esc(t.no) + ' · ' + esc(centreName(o.centre)), (o.data.remark ? esc(o.data.remark) + ' · ' : '') + 'Marked on ' + when + '. If you find it in the booklet, save it as usual.');
     return row('', 'No. ' + esc(t.no) + ' · ' + esc(centreName(p.centre)) + ' · ' + dayName(p.date), esc(noteItems(db, p.data.q || {})) + ' · Removed on ' + when, btn('Restore', 'data-a="noteBack" data-no="' + esc(t.no) + '"'));
   }).join('');

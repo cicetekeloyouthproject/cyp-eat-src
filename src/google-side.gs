@@ -151,6 +151,9 @@ function store_() {
     /* beta 1.45: the comment of the day, read by the fast reader (text only) */
     readText: function (text) { return gemini_(text, null, READ_FAST); },
     inbox: inbox_,
+    /* beta 1.66: a photo saved as it is (a donation), in the folder of the delivery photos */
+    photoSave: function (img, kind) { var nm = (kind || 'photo') + '-' + Utilities.formatDate(new Date(), 'Africa/Lusaka', 'yyyy-MM-dd_HHmmss') + '.jpg';
+      return { ok: true, photo: photoFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(img), 'image/jpeg', nm)).getId() }; },
     backupInfo: backupInfo_,
     save: function (db, info) {
       var text = JSON.stringify(db), id = P.getProperty('dbId'), f = folder_();
@@ -503,7 +506,7 @@ function doPost(e) {
       lock = LockService.getScriptLock(); lock.waitLock(25000);
       return reply_(eatHandle(req, store_()));
     }
-    if (['hello', 'read', 'note_read', 'photo_put', 'inbox_list', 'inbox_read', 'inbox_done'].indexOf(req.action) < 0) { lock = LockService.getScriptLock(); lock.waitLock(25000); }
+    if (['hello', 'read', 'note_read', 'photo_put', 'gift_photo', 'inbox_list', 'inbox_read', 'inbox_done'].indexOf(req.action) < 0) { lock = LockService.getScriptLock(); lock.waitLock(25000); }
     return reply_(eatHandle(req, store_()));
   } catch (err) { return reply_({ ok: false, error: 'server', detail: String(err) }); }
   finally { if (lock) { try { lock.releaseLock(); } catch (x) {} } }

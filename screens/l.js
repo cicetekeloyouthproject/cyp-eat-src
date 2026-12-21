@@ -7,6 +7,7 @@ SCREENS.deliver = function () {
   var db = view(), v = S.dv || { step: 'start' }, t = todayStr();
   var mine = eatNotes(db, t, t).filter(function (n) { return n.byName === 'Deliveries'; });
   var today = mine.length ? h2('Saved today') + list(mine.map(function (n) {
+    if (eatIsGift(n)) return giftRow(db, n, '');
     return linkRow('truck', 'No. ' + esc(n.data.no) + ' · ' + esc(centreName(n.centre)), esc(noteItems(db, eatNoteQ(n, n.centre))) + (n.data.photo ? '' : ' · written by hand'),
       'data-a="dvOpen" data-no="' + esc(n.data.no) + '"'); }).join('')) + small('Tap a note to correct it.') : '';
   var photo = v.img ? '<img class="photo" src="' + v.img + '" alt="The photo of the delivery note">' : '';
@@ -25,7 +26,7 @@ SCREENS.deliver = function () {
     inboxCard() + camButton('Take a photo of the next delivery note', true) + today;
   if (v.step === 'error') return title(esc(v.title)) + photo + banner('danger', esc(v.msg), 'alert') +
     (v.retry ? btn('Try again', 'data-a="dvRetry"', 'primary block') : '') + camButton('Take the photo again', !v.retry) + today;
-  return title('Delivery notes') + '<p>Take a photo of each delivery note, flat and whole. Or write the note by hand.</p>' + camButton('Take a photo of the delivery note', true) + inboxCard() + (OUT.list.length ? '<div class="snap-info">' + outState() + '</div>' : '') + today;
+  return title('Delivery notes') + '<p>Take a photo of each delivery note, flat and whole. Or write the note by hand.</p>' + camButton('Take a photo of the delivery note', true) + btn('Record a donation', 'data-a="giftNew"', 'block', 'gift') + inboxCard() + (OUT.list.length ? '<div class="snap-info">' + outState() + '</div>' : '') + today;
 };
 /* ===== the plan of the week (beta 1.3): the paper each kitchen writes for the week, with the people of each meal, the other places it cooks for,
    and the food of each day. Every number changes from week to week. A photo read by the photo reader fills the form; the form can also be written by hand.

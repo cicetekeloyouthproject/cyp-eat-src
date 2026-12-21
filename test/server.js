@@ -27,6 +27,8 @@ const store = { key: () => 'testkey', now: () => nowOverride || new Date().toISO
     return { ok: true, photo: 'photo_28301_abcdef', read: { clear: true, no: '28301', date: '', centre: hf ? hf.id : '', placeText: 'Holy Family', q: { mm: 12 }, recv: 'Joseph', remark: '' } };
   } };
 /* beta 1.15: the photos to check, kept here in memory as the Google side keeps them in a folder */
+let giftN = 0;
+store.photoSave = (img, kind) => ({ ok: true, photo: 'giftphoto' + String(++giftN).padStart(4, '0') });
 store.inbox = {
   put: (id, img, at) => { const k = 'inboxphoto_' + id; if (inbox[k]) return { ok: true, photo: k, again: true }; inbox[k] = { img, at, done: false, puts: 0 }; inbox[k].puts++; return { ok: true, photo: k }; },
   list: () => Object.keys(inbox).filter(k => !inbox[k].done).map(k => ({ photo: k, at: inbox[k].at })).sort((x, y) => x.at < y.at ? -1 : 1),

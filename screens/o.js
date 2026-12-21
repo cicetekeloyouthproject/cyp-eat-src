@@ -386,6 +386,7 @@ SCREENS.overview = function () {
 function enter(scr) {
   if (!S.sess) return;
   if (scr === 'plan') { planInit(); return; }
+  if (scr === 'gift') { giftInit(); return; }
   var db = view(), c = S.sess.centre, d = S.date, m = S.meal, e;
   if (scr === 'people') {
     var dr = KV.get('draft', {})[draftKey()];
@@ -557,7 +558,8 @@ SCREENS.snap = function () {
     '<div class="snap-info" id="snapinfo">' + outState() + '</div>' +
     (isStandalone() ? '' : (S.installEvt ? btn('Put CYP EAT on this phone', 'data-a="install"', 'block', 'phone') : btn('Put CYP EAT on this phone', 'data-a="installOpen"', 'block', 'phone'))) +
     /* beta 1.27 (Mauro, 1/12): the notes saved today (to see or correct one, and the photos to check), at the bottom, well apart from the two choices */
-    '<div class="snap-more">' + btn('Notes saved today', 'data-a="go" data-to="deliver"', 'block', 'truck') + '</div></div>';
+    /* beta 1.66: a donation (bread, breakfast meal) is written here too, apart from the photo of the notes */
+    '<div class="snap-more">' + btn('Notes saved today', 'data-a="go" data-to="deliver"', 'block', 'truck') + btn('Record a donation', 'data-a="giftNew"', 'block', 'gift') + '</div></div>';
 };
 A.snap = function (el) {
   var f = el.files && el.files[0]; S.camOpen = 0; if (!f) { if (S.scr === 'snap') render(); return; }
@@ -607,7 +609,7 @@ document.addEventListener('pointerdown', pressSignal, { passive: true });
 /* the camera of an old phone takes a few seconds to open: the button says so at once and takes no second tap meanwhile. It comes back
    when the picture arrives, when the person comes back without a picture, or after 20 seconds */
 S.camOpen = 0;
-function camReset() { if (!S.camOpen) return; S.camOpen = 0; if (S.scr === 'snap' && !S.snapBusy) { S.keepScroll = true; render(); } }
+function camReset() { if (!S.camOpen) return; S.camOpen = 0; if ((S.scr === 'snap' && !S.snapBusy) || S.scr === 'gift') { S.keepScroll = true; render(); } }
 document.addEventListener('click', function (ev) {
   var l = ev.target && ev.target.closest ? ev.target.closest('label[for="cam"]') : null; if (!l) return;
   if (S.camOpen && Date.now() - S.camOpen < 20000) { ev.preventDefault(); return; }
@@ -1176,7 +1178,7 @@ A.noteVoidNo = function () { S.f.voidAsk = ''; S.keepScroll = true; render(); };
 A.noteVoid = function (el) {
   var db = view(), no = Number(el.getAttribute('data-no')), near = null;
   /* the note before this number (else after) gives the place and the date of the cancelled one */
-  db.entries.forEach(function (e) { if (e.del || e.type !== 'note' || e.data.off) return; var d = Math.abs(Number(e.data.no) - no); if (!near || d < near.d || (d === near.d && Number(e.data.no) < no)) near = { d: d, e: e }; });
+  db.entries.forEach(function (e) { if (e.del || e.type !== 'note' || e.data.off || eatIsGift(e)) return; var d = Math.abs(Number(e.data.no) - no); if (!near || d < near.d || (d === near.d && Number(e.data.no) < no)) near = { d: d, e: e }; });
   if (!near) return;
   queueNote(near.e.centre, near.e.date, { no: String(no), q: {}, remark: 'Cancelled or torn in the booklet', recv: '', off: true });
   S.f.voidAsk = ''; S.good = 'Note ' + no + ' marked as cancelled or torn.'; S.keepScroll = true; render();
@@ -1241,11 +1243,11 @@ A.noteOffDo = function () {
 };
 /* beta 1.65: Restore in the bin of the removed notes (trashCard, j.js) */
 A.noteBack = function (el) {
-  var no = el.getAttribute('data-no'), t = eatNoteTrash(view(), noteBin()).filter(function (x) { return String(x.no) === String(no); })[0];
+  var no = el.getAttribute('data-no'), gid = el.getAttribute('data-g'), t = eatNoteTrash(view(), noteBin()).filter(function (x) { return gid ? x.gid === gid : (x.gift == null && String(x.no) === String(no)); })[0];
   if (!t || !t.prev) return;
   var d = JSON.parse(JSON.stringify(t.prev.data)); delete d.off;
   queueNote(t.prev.centre, t.prev.date, d);
-  S.good = 'Note ' + no + ' restored.'; S.keepScroll = true; render();
+  S.good = gid ? 'Donation restored: ' + d.gift + '.' : 'Note ' + no + ' restored.'; S.keepScroll = true; render();
 };
 A.countWhen = function (el) { S.f.when = el.getAttribute('data-w'); S.keepScroll = true; render(); };
 A.saveCount = function () {

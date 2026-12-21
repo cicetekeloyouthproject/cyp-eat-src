@@ -1008,3 +1008,36 @@ console.log('core tests 1.60: all passed');
   tr = C.eatNoteTrash(db); assert.equal(tr.length, 1); assert.equal(tr[0].prev, null);
   console.log('core tests 1.65: all passed');
 })();
+/* beta 1.66: donations */
+(function () {
+  var db = C.eatNewDb();
+  var put = function (mode, data, at, id, centre) { return C.eatApply(db, mode, { kind: 'entry', id: id, e: { type: 'note', centre: centre || 'MIN', date: '2026-12-21', meal: '', data: data, byName: 'Deliveries', at: at } }, at); };
+  assert.ok(put('admin', { no: '73940', q: { prk: 30 } }, '2026-12-21T08:00:00Z', 'g0').ok);
+  assert.ok(put('admin', { no: '73942', q: { prk: 30 } }, '2026-12-21T08:00:01Z', 'g00').ok);
+  var gaps0 = C.eatNoteGaps(db).length;
+  assert.equal(put('delivery', { gift: 'St Paul parish', q: { brd: 12 } }, '2026-12-21T09:00:00Z', 'g1').error, 'fields', 'a donation needs its id');
+  assert.equal(put('delivery', { gift: ' ', gid: 'abc123def456', q: { brd: 12 } }, '2026-12-21T09:00:00Z', 'g2').error, 'fields', 'and who gave it');
+  assert.equal(put('entry', { gift: 'St Paul parish', gid: 'abc123def456', q: { brd: 12 } }, '2026-12-21T09:00:00Z', 'g3').error, 'rights', 'who counts does not write donations');
+  db = C.eatNewDb();
+  assert.ok(put('admin', { no: '73940', q: { prk: 30 } }, '2026-12-21T08:00:00Z', 'g0').ok);
+  assert.ok(put('admin', { no: '73942', q: { prk: 30 } }, '2026-12-21T08:00:01Z', 'g00').ok);
+  var r = put('delivery', { gift: 'St Paul parish', gid: 'abc123def456', q: { brd: 12 }, other: [{ name: 'Breakfast meal', n: 2, unit: 'bags' }, { name: '', n: 3 }], recv: 'Linda', photo: 'giftphoto0001' }, '2026-12-21T09:00:00Z', 'g4');
+  assert.ok(r.ok);
+  var g = C.eatGift(db, 'abc123def456'); assert.equal(g.key, 'gift|abc123def456'); assert.equal(g.data.no, ''); assert.equal(g.data.other.length, 1); assert.equal(g.data.other[0].unit, 'bags'); assert.equal(g.data.photo, 'giftphoto0001');
+  assert.ok(C.eatIsGift(g)); assert.ok(!C.eatIsGift(C.eatNote(db, '73940')));
+  assert.equal(C.eatNotes(db, '2026-12-21', '2026-12-21', 'MIN').length, 3, 'the donation is among the food that came in');
+  assert.equal(C.eatNoteGaps(db).length, 1, 'only 73941 is missing'); assert.equal(C.eatNoteGaps(db)[0].from, 73941);
+  assert.equal(C.eatNoteNoGuess(db, '2026-12-21'), '73943', 'the booklet guess ignores donations');
+  var st = C.eatStock(db, 'MIN', '2026-12-21'); assert.equal(st.brd.inn, 12, 'the bread counts in the canteen');
+  /* changed: same key, one entry */
+  assert.ok(put('admin', { gift: 'St Paul parish', gid: 'abc123def456', q: { brd: 14 } }, '2026-12-21T10:00:00Z', 'g5').ok);
+  assert.equal(C.eatGifts(db, '', '').length, 1); assert.equal(C.eatGift(db, 'abc123def456').data.q.brd, 14);
+  /* removed, then back from the bin */
+  assert.ok(put('admin', { gift: 'St Paul parish', gid: 'abc123def456', q: { brd: 14 }, off: true }, '2026-12-21T11:00:00Z', 'g6').ok);
+  assert.equal(C.eatGifts(db, '', '').length, 0); assert.equal(C.eatStock(db, 'MIN', '2026-12-21').brd ? C.eatStock(db, 'MIN', '2026-12-21').brd.inn : 0, 0);
+  var tr = C.eatNoteTrash(db); assert.equal(tr.length, 1); assert.equal(tr[0].gid, 'abc123def456'); assert.equal(tr[0].gift, 'St Paul parish'); assert.equal(tr[0].prev.data.q.brd, 14);
+  /* only other things, no food of the app */
+  assert.ok(put('delivery', { gift: 'Shoprite', gid: 'zzz999yyy888', q: {}, other: [{ name: 'Rice', n: 10, unit: 'kg' }] }, '2026-12-21T12:00:00Z', 'g7', 'LUI').ok);
+  assert.equal(C.eatGifts(db, '', '', 'LUI').length, 1);
+  console.log('core tests 1.66: all passed');
+})();

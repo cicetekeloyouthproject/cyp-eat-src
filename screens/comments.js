@@ -209,11 +209,18 @@ function exportXlsx() {
     if (e.type === 'received') for (var r in e.data.q) if (e.data.q[r] != null && eatItem(db, r)) rec.rows.push(['', e.date, WD[eatWeekday(e.date)], c, eatItem(db, r).name, e.data.q[r], eatItem(db, r).unit, '', '', 'Old screen: food delivered', '', e.byName]);
     if (e.type === 'note' && !e.data.off) {
       /* the note's own centre gets what is left after the parts for other places; each part is a row for its place */
-      var own = eatNoteQ(e, e.centre), noteRow = function (place, q, remark) { for (var r2 in q) if (q[r2] != null && eatItem(db, r2)) rec.rows.push([Number(e.data.no), e.date, WD[eatWeekday(e.date)], place, eatItem(db, r2).name, q[r2], eatItem(db, r2).unit, e.data.days ? e.data.days : '', eatNoteUntil(e), remark, e.data.recv, e.byName]); };
-      noteRow(c, own, e.data.remark);
+      var own = eatNoteQ(e, e.centre), noteRow = function (place, q, remark) { for (var r2 in q) if (q[r2] != null && eatItem(db, r2)) rec.rows.push([eatIsGift(e) ? 'Donation' : Number(e.data.no), e.date, WD[eatWeekday(e.date)], place, eatItem(db, r2).name, q[r2], eatItem(db, r2).unit, e.data.days ? e.data.days : '', eatNoteUntil(e), remark, e.data.recv, e.byName]); };
+      noteRow(c, own, eatIsGift(e) ? 'Donation from ' + e.data.gift + (e.data.remark ? '. ' + e.data.remark : '') : e.data.remark);
       (e.data.parts || []).forEach(function (pt) { noteRow(shown(pt.name), pt.q, 'Part of the note for ' + c); });
     }
     if (e.type === 'endweek' || e.type === 'startweek') { var st = eatStock(db, e.centre, e.date, e.type === 'startweek'); for (var k in e.data.q) { var x = st[k], cnt = e.data.q[k]; if (!eatItem(db, k)) continue; end.rows.push([e.date, WD[eatWeekday(e.date)], c, e.type === 'startweek' ? 'Start of the week' : 'End of the week', eatItem(db, k).name, x ? x.expected : '', cnt == null ? 'Not counted' : cnt, cnt != null && x && x.expected != null ? Math.round((cnt - x.expected) * 100) / 100 : '', eatItem(db, k).unit + (e.data.ab && e.data.ab[k] ? ' (about)' : '') + (e.data.alt && e.data.alt[k] ? ' (written: ' + altWords(eatItem(db, k), e.data.alt[k]) + ')' : ''), e.byName]); } }
+  });
+  /* beta 1.66: every donation, the foods of the app (counted in the canteen) and the other things (only written) */
+  var gifts = { name: 'Donations', head: ['Date', 'Day', 'Given by', 'Given to', 'What', 'Quantity', 'Unit', 'Counted in the food of the canteen', 'Remark', 'Received by', 'Photo', 'Written by'], rows: [] };
+  eatGifts(db, '', '').slice().reverse().forEach(function (e) {
+    var gr = function (what, n, unit, cnt) { gifts.rows.push([e.date, WD[eatWeekday(e.date)], e.data.gift, shown(centreName(e.centre)), what, n, unit, cnt, e.data.remark || '', e.data.recv || '', e.data.photo ? 'https://drive.google.com/file/d/' + e.data.photo + '/view' : '', e.byName || '']); };
+    for (var gk in (e.data.q || {})) { var gi = eatItem(db, gk); if (gi && e.data.q[gk] != null) gr(gi.name, e.data.q[gk], gi.unit, 'Yes'); }
+    (e.data.other || []).forEach(function (o) { gr(o.name, o.n, o.unit || '', 'No'); });
   });
   var stock = { name: 'In the store now', head: ['Centre', 'Item', 'Last count', 'Date of the count', 'Delivered since', 'Used since', 'Now (expected)', 'Unit'], rows: [] };
   canteens(db).forEach(function (c) { var st = eatStock(db, c.id, todayStr()); db.items.forEach(function (it) { var s = st[it.id]; if (s) stock.rows.push([shown(c.name), it.name, s.start, s.startDate || '', s.inn, s.used, s.expected, it.unit]); }); });
@@ -269,7 +276,7 @@ function exportXlsx() {
       if (f.maybe) ana.rows.push([nm, it.name + ' maybe on days not written', Math.round(100 * f.maybe / f.total), '%', f.maybe + ' ' + it.unit + ' on ' + o.store.noFood.join(', ')]);
     });
   });
-  saveFile('CYP-EAT_' + todayStr() + '.xlsx', makeXlsx([chartSheet(db), ana, people, pday, day].concat(food.rows.length ? [food] : []).concat([rec]).concat(plans.rows.length ? [plans] : []).concat([end, chk, stock, com])));
+  saveFile('CYP-EAT_' + todayStr() + '.xlsx', makeXlsx([chartSheet(db), ana, people, pday, day].concat(food.rows.length ? [food] : []).concat([rec]).concat(gifts.rows.length ? [gifts] : []).concat(plans.rows.length ? [plans] : []).concat([end, chk, stock, com])));
 }
 
 /* beta 1.51 (Mauro, 8/12: "grafici e tabelle, deve essere chiarissimo"): the first sheet, Charts. The three charts of the Home, one under the
@@ -332,6 +339,7 @@ document.addEventListener('input', function (ev) {
   if (el.hasAttribute('data-f')) { S.f[el.getAttribute('data-f')] = el.value; if (S.scr === 'note' && el.getAttribute('data-f') === 'date') { S.f.dateWas = ''; S.f.dateWhy = ''; S.f.dateFrom = ''; } if (S.scr === 'note' && el.getAttribute('data-f') === 'no') S.f.noGuess = false; if (el.getAttribute('data-f').indexOf('bk_') === 0) liveUpdate(); }
   if (el.hasAttribute('data-pl')) plSet(el.getAttribute('data-pl'), el.value);
   if (el.hasAttribute('data-pa') && S.f.par) { var pi = Number(el.getAttribute('data-pa')), pk = el.getAttribute('data-k'); if (S.f.par[pi]) { S.f.par[pi][pk] = el.value; if (pk === 'have') paLive(pi); } }
+  if (el.hasAttribute('data-go') && S.f.other) { var gp = el.getAttribute('data-go').split('|'), gl = S.f.other[Number(gp[0])]; if (gl) gl[gp[1]] = el.value; }
   if (el.hasAttribute('data-mv')) S.f.meals[el.getAttribute('data-mv')][el.getAttribute('data-k')] = el.value;
   if (el.hasAttribute('data-q')) { var k = el.getAttribute('data-q'); if (k === 'kept') S.f.kept = el.value; else S.f.q[k] = el.value; liveUpdate(); }
 });
@@ -339,7 +347,7 @@ function keepInputs() {
   var k = document.createElement('div'); k.id = 'keep'; k.style.display = 'none';
   k.innerHTML = '<input id="cam" type="file" accept="image/*" capture="environment"><input id="gal" type="file" accept="image/*">';
   document.body.appendChild(k);
-  ['cam', 'gal'].forEach(function (id) { document.getElementById(id).addEventListener('change', function () { if (S.sess && S.scr === 'plan') A.planPhoto(this); else if (S.sess && S.scr === 'deliver') A.photo(this); else if (S.sess && S.scr === 'snap') A.snap(this); else this.value = ''; }); });
+  ['cam', 'gal'].forEach(function (id) { document.getElementById(id).addEventListener('change', function () { if (S.sess && S.scr === 'plan') A.planPhoto(this); else if (S.sess && S.scr === 'deliver') A.photo(this); else if (S.sess && S.scr === 'snap') A.snap(this); else if (S.sess && S.scr === 'gift') A.giftPhoto(this); else this.value = ''; }); });
 }
 keepInputs();
 /* beta 1.40: while a finger is down no redraw happens; the one held back comes a moment after it is up (after the click it makes) */

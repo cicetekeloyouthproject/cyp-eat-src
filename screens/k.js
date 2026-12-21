@@ -10,6 +10,7 @@ SCREENS.week = function () {
     stepRow('3', 'Stock in the fridge', ew ? 'Counted ' + dayName(ew.date) : 'Once a week, always on the same day: what is in the store and in the fridge', 'endweek', ew ? 'ok' : (past ? 'no' : 'todo')));
   /* beta 1.46: on a phone the notes of the week and the balance are closed under their title; the three steps stay first */
   var nl = notes.length ? list(notes.map(function (n) {
+    if (eatIsGift(n)) return row('', 'Donation · ' + esc(n.data.gift) + ' · ' + dayName(n.date), esc(giftWhat(db, n, c)));
     return row('', 'No. ' + esc(n.data.no) + ' · ' + dayName(n.date), esc(noteItems(db, eatNoteQ(n, c))) + (n.centre === c && n.data.parts ? ' · On the same note: ' + esc(partsText(db, n.data.parts)) : (n.centre !== c ? ' · Part of the note for ' + esc(centreName(n.centre)) : ''))); }).join('') +
     row('', 'Week', esc(noteItems(db, tot)))) : '<p class="muted">No delivery for ' + esc(centreName(c)) + ' this week yet.</p>';
   out += phoneFold('notes', 'Delivery notes of the week', notes.length ? plural(notes.length, 'note', 'notes') : 'none', nl);
