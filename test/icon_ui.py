@@ -1,13 +1,17 @@
 # beta 1.68 (Mauro, 25/12: "some say that the app disappears from the device"): the icon put on the old address opens the new address inside its own
 # window, where the browser says standalone and never offers the installation. The app must know that window and offer the new icon, and must not
 # take the icon away before. Two addresses: localhost plays maurobif-blip.github.io, 127.0.0.1 plays eat.cicetekelo.org.
-# Build first: python3 screens/assemble.py && python3 build/build.py; then python3 test/icon_ui.py
-import base64, json, os, subprocess, time, urllib.request
+# Build first: python3 screens/assemble.py && python3 build/build.py; then python3 test/icon_ui.py (the three devices at the same time) or
+# python3 test/icon_ui.py android | iphone | computer
+import base64, json, os, subprocess, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
-OLD, NEW = 'http://localhost:8773', 'http://127.0.0.1:8774/'
+DEVICES = ['android', 'iphone', 'computer']
+if len(sys.argv) < 2: sys.exit(max([p.wait() for p in [subprocess.Popen([sys.executable, os.path.abspath(__file__), d]) for d in DEVICES]]))
+PORT = 8773 + 2 * DEVICES.index(sys.argv[1])
+OLD, NEW = 'http://localhost:%d' % PORT, 'http://127.0.0.1:%d/' % (PORT + 1)
 CHROME = next(c for c in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if os.path.exists(c))
-srv = [subprocess.Popen(['node', os.path.join(HERE, 'server.js'), port], stdout=subprocess.DEVNULL) for port in ('8773', '8774')]
+srv = [subprocess.Popen(['node', os.path.join(HERE, 'server.js'), port], stdout=subprocess.DEVNULL) for port in (str(PORT), str(PORT + 1))]
 time.sleep(1.2)
 def get(u): return urllib.request.urlopen(u).read().decode()
 ANDROID = 'Mozilla/5.0 (Linux; Android 13; Infinix X6525) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
@@ -53,6 +57,7 @@ try:
         ok(bool(json.loads(get(OLD + '/__dump'))['settings'].get('delivery')), 'the deliveries PIN is on the database')
         c.close()
         for ua, vp, name in ((ANDROID, PHONE, 'android'), (IPHONE, PHONE, 'iphone'), (PC, WIDE, 'computer')):
+            if name != sys.argv[1]: continue
             dev = 'computer' if name == 'computer' else 'phone'
             for mode in ('entry', 'delivery', 'admin'):
                 m = name + ', ' + mode
@@ -73,6 +78,7 @@ try:
                 # opened again after the new icon is there: nothing is offered
                 p.evaluate("closeModal(); KV.set('installed', true); render()"); p.wait_for_timeout(100); ok(TITLE not in page_text(p), m + ': with the new icon nothing is offered')
                 p.reload(); p.wait_for_timeout(1200); ok(p.evaluate('oldIcon()') is True, m + ': the window is still known after a reload')
+                p.evaluate("setTimeout(() => location.reload(), 0)"); p.wait_for_timeout(1300); ok(p.evaluate('oldIcon()') is True and '?db=' in p.url, m + ': and when the app reloads itself')
                 c.close()
             # the new icon: the same storage, a window that does not come from the old address
             c = ctx(ua, vp, True); p = tab(c, name + ', new icon'); p.goto(NEW + '?db=' + code); p.wait_for_timeout(1300)
@@ -85,6 +91,6 @@ try:
             c = ctx(ua, vp, True); p = by_old(c, name + ', done before'); p.evaluate("KV.set('installNo', true); render()"); p.wait_for_timeout(100); ok(TITLE in page_text(p), name + ': offered after Already done in the browser'); c.close()
         br.close()
     ok(not errors, errors)
-    print('icon: %d checks passed' % checks)
+    print('icon, %s: %d checks passed' % (sys.argv[1], checks))
 finally:
     for s in srv: s.kill()
