@@ -4,7 +4,8 @@
    Nothing is lost: what cannot go now (no internet, a PIN changed) stays here and the bridge tries again at the next opening. ===== */
 var EAT_HOME = 'https://eat.cicetekelo.org/', EAT_OLD_HOSTS = ['maurobif-blip.github.io'];
 /* the tests take the place of the old address on localhost (window.EAT_BRIDGE_TEST = the new address) */
-function onOldHome() { return EAT_OLD_HOSTS.indexOf(location.hostname) >= 0 || (!!window.EAT_BRIDGE_TEST && location.hostname === 'localhost'); }
+function isOldHost(h) { return EAT_OLD_HOSTS.indexOf(h) >= 0 || (!!window.EAT_BRIDGE_TEST && h === 'localhost'); }
+function onOldHome() { return isOldHost(location.hostname); }
 function eatHome() { return window.EAT_BRIDGE_TEST || EAT_HOME; }
 function bridgeLeft() {
   var q = qFresh(), stuck = KV.get('qstuck', {});

@@ -54,7 +54,12 @@ function useLink(cfg) {
   keepLink(S.cfg); keepLink(cfg);
   S.cfg = cfg; KV.set('cfg', cfg); S.server = null; KV.del('server'); S.sess = null; KV.del('sess'); changed();
 }
-function isStandalone() { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
+/* beta 1.68 (Mauro, 25/12: "some say that the app disappears from the device"): the icon put on the old address (github.io) opens the new address
+   inside its own window. Chrome says standalone there too, and never offers the installation (canShowAppBanners in its CustomTabDelegateFactory), so the app
+   took the old icon for the new one and nobody was told to put the new one. The page before is the old address: that is how the window is known. */
+function appWindow() { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
+function oldIcon() { var h = ''; try { h = new URL(document.referrer).hostname; } catch (e) {} return appWindow() && isOldHost(h); }
+function isStandalone() { return appWindow() && !oldIcon(); }
 /* the app put on the home screen opens its own address: it must carry the link, because on iPhone it does not see what Safari saved */
 function setManifest() {
   if (!S.cfg) return;

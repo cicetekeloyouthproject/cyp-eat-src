@@ -1,22 +1,22 @@
 /* the window: auto = opened by itself after sign in, else from More or Settings */
 function installModal() {
   var auto = S.instAuto, done = isStandalone() && !S.installEvt;
-  return sheet('it', 'Put CYP EAT on this ' + deviceWord(),
-    (done ? '<p>CYP EAT is already on this ' + deviceWord() + '. Open it from the home screen or the list of apps.</p>' : (S.installEvt ? '' : '<p>' + installHow() + '</p>')) +
-    small('Open it once with internet, and after that it opens without internet and sends what you save when internet is back.') +
+  return sheet('it', installTitle(),
+    (done ? '<p>CYP EAT is already on this ' + deviceWord() + '. Open it from the home screen or the list of apps.</p>' : installOld() + (S.installEvt ? '' : '<p>' + installHow() + '</p>')) +
+    small((oldIcon() ? 'Open the new icon once' : 'Open it once') + ' with internet, and after that it opens without internet and sends what you save when internet is back.') +
     (auto ? (S.installEvt ? btn('Not now', 'data-a="installNo"') : '<div class="two">' + btn('Already done', 'data-a="installNo"') + btn('Not now', 'data-a="installNo"') + '</div>') : ''),
     !done && S.installEvt ? btn('Install CYP EAT', 'data-a="install" data-focus', 'primary block') : '');
 }
 /* after sign in, once: only where installing is possible (Chrome and Edge say so; iPhone, Android and Safari always) */
 function installAsk() {
-  if (S.instAsked || S.modal || !S.sess || isInstalled() || KV.get('installNo', false)) return;
+  if (S.instAsked || S.modal || !S.sess || isInstalled() || KV.get(installNoKey(), false)) return;
   var k = installKind();
-  if ((k === 'chromium' || k === 'firefox') && !S.installEvt) return;
+  if ((k === 'chromium' || k === 'firefox') && !S.installEvt && !oldIcon()) return;
   S.instAsked = true; S.instAuto = true; openModal(installModal);
 }
 function installBox() {
-  if (isInstalled() || KV.get('installNo', false)) return '';
-  return card(h3('Put CYP EAT on this ' + deviceWord()) + (S.installEvt ? btn('Install CYP EAT', 'data-a="install"') : '<p>' + installHow() + '</p>') + btn('Not now', 'data-a="installNo"'));
+  if (isInstalled() || KV.get(installNoKey(), false)) return '';
+  return card(h3(installTitle()) + installOld() + (S.installEvt ? btn('Install CYP EAT', 'data-a="install"') : '<p>' + installHow() + '</p>') + btn('Not now', 'data-a="installNo"'));
 }
 function installCard() { return btn('Put CYP EAT on this ' + deviceWord(), 'data-a="installOpen"', '', 'phone'); }
 var SCREENS = {};

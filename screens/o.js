@@ -944,7 +944,7 @@ function openWithLink(text) {
 A.linkOpen = function () { openWithLink(S.f.lk); };
 A.linkClip = function () { navigator.clipboard.readText().then(function (t) { S.f.lk = t; openWithLink(t); }, function () { S.msg = 'The phone did not let CYP EAT read the copied link, so paste it in the box.'; render(); }); };
 A.install = function () { if (!S.installEvt) return; var ev = S.installEvt; ev.prompt(); S.installEvt = null; if (S.modal) closeModal(); ev.userChoice.then(function (r) { if (r && r.outcome === 'accepted') KV.set('installed', true); render(); }, function () {}); };
-A.installNo = function () { KV.set('installNo', true); if (S.modal) closeModal(); render(); };
+A.installNo = function () { KV.set(installNoKey(), true); if (S.modal) closeModal(); render(); };
 A.installOpen = function () { S.instAuto = false; openModal(installModal); };
 A.setupSave = function () {
   var f = S.f, ok = function (p) { return /^\d{4}$/.test(p || ''); };

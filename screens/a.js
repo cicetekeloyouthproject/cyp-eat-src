@@ -257,7 +257,11 @@ function backFromMore(msg) {
 
 /* ---------- first steps ---------- */
 /* ---------- putting the app on the phone or computer ---------- */
-function isInstalled() { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true || KV.get('installed', false); }
+function isInstalled() { return isStandalone() || KV.get('installed', false); }
+/* "Not now" and "Already done" given in a page of the browser were about the old icon: from the old icon the new one is offered again, once */
+function installNoKey() { return oldIcon() ? 'oldIconNo' : 'installNo'; }
+function installTitle() { return (oldIcon() ? 'Put the new icon on this ' : 'Put CYP EAT on this ') + deviceWord(); }
+function installOld() { return oldIcon() ? '<p>CYP EAT has a new address, and you opened it from the old icon. The old icon still works. Keep it until the new one is on this ' + deviceWord() + '.</p>' : ''; }
 function installKind() {
   var ua = navigator.userAgent || '';
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
@@ -271,8 +275,8 @@ function installHow() {
   var k = installKind();
   if (k === 'ios') return 'In Safari: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.';
   if (k === 'android' && /Firefox/.test(navigator.userAgent || '')) return 'In Firefox: tap the three dots, then <strong>Add app to Home screen</strong> (or <strong>Install</strong>). If the home screen stays empty, go to the phone <strong>Settings</strong>, open <strong>Apps</strong>, then Firefox, and allow <strong>Home screen shortcuts</strong>.';
-  if (k === 'android') return 'In Chrome: tap the three dots at the top, then <strong>Install and create shortcut</strong> (on older phones: <strong>Install app</strong> or <strong>Add to Home screen</strong>). If it is not in the menu, tap <strong>Share…</strong> and look for <strong>Add to Home screen</strong>. If the home screen stays empty, go to the phone <strong>Settings</strong>, open <strong>Apps</strong>, then Chrome, and allow <strong>Home screen shortcuts</strong>.';
+  if (k === 'android') return (oldIcon() ? 'Tap' : 'In Chrome: tap') + ' the three dots at the top, then <strong>Install and create shortcut</strong> (on older phones: <strong>Install app</strong> or <strong>Add to Home screen</strong>). If it is not in the menu, tap <strong>Share…</strong> and look for <strong>Add to Home screen</strong>. If the home screen stays empty, go to the phone <strong>Settings</strong>, open <strong>Apps</strong>, then Chrome, and allow <strong>Home screen shortcuts</strong>.';
   if (k === 'firefox') return 'Firefox cannot install it, so open this page in Chrome or Edge.';
   if (k === 'safari') return 'In Safari: <strong>File</strong>, then <strong>Add to Dock</strong>.';
-  return 'In Chrome or Edge: click the install icon at the right of the address bar, then <strong>Install</strong>.';
+  return (oldIcon() ? 'Open <strong>eat.cicetekelo.org</strong> in Chrome or Edge. There, click' : 'In Chrome or Edge: click') + ' the install icon at the right of the address bar, then <strong>Install</strong>.';
 }
