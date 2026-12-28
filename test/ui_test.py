@@ -449,7 +449,7 @@ with sync_playwright() as pw:
     # beta 1.42 (Mauro, 2/12): with a dinner, first say when the portions were counted
     # beta 1.43 (Mauro, 2/12): the portions remained are counted at the end of the day, after the dinner
     p.fill('#q_pr', '9'); p.locator('[data-a="step"][data-k="pr"][data-s="1"]').click(); assert p.input_value('#q_pr') == '10'
-    t = dn_(p); assert 'Cooked 175' in t and 'lunch 124 + 60 dinner (sapa) + 10 for Ukubalula 194' in t and 'Left 10' in t and '29 more than cooked' in t, t
+    t = dn_(p); assert 'Cooked 175' in t and 'lunch 124 + 60 dinner (sapa) + 10 for Ukubalula 194' in t and 'Left 10' in t and 'One of these numbers is wrong' in t, t
     b = bal(p); assert 'A PORTION' in b and '147 g' in b and 'Kitchen staff' not in b and '9 pieces' in b and '1.47 kg' in b, b   # 30 kg for 204 portions
     # beta 1.32 (Mauro, 2/12): a comment of the day with the leftovers, read with the numbers of the day
     assert p.evaluate("(() => { const a = document.getElementById('q_pr').getBoundingClientRect().top, b = document.getElementById('dn').getBoundingClientRect().top, c = document.getElementById('din').getBoundingClientRect().top; return a < c && c < b; })()")   # beta 1.39: under the portions remained
@@ -461,7 +461,9 @@ with sync_playwright() as pw:
     p.locator('.ovfold__b[data-k="day"]').click(); p.wait_for_timeout(150); assert 'Not enough food for 144 people, nothing remained' in p.inner_text('[data-day]')
     p.locator('[data-to="after"]').click(); p.wait_for_timeout(150); assert p.input_value('#dn') == 'Not enough food for 144 people, nothing remained'
     # beta 1.42: the leftovers saved after lunch open with "After lunch"; after dinner, all the portions remained are left and the dinner is eaten whole
-    assert 'Not accounted 29 more than cooked -29' in dn_(p), dn_(p)
+    assert 'Not accounted One of these numbers is wrong -29' in dn_(p), dn_(p)
+    # beta 1.69 (Mauro, 28/12): the sentence of the Overview says the three numbers
+    assert p.evaluate("unaccWords(175, 10, -29)") == '175 portions cooked, but 194 eaten and 10 left. One of these numbers is wrong.' and p.evaluate("unaccWords(140, 0, 21)") == '140 portions cooked, but 119 eaten and 0 left. 21 portions are missing.'
     # beta 1.33: a comment changed and left without Save is kept
     p.fill('#dn', 'Not enough food for 144 people, nothing remained. Gas finished'); p.locator('main .bk').click(); p.wait_for_timeout(300)
     for _ in range(20):
@@ -890,7 +892,7 @@ with sync_playwright() as pw:
         if p.locator('[data-a="rel"][data-m="Lunch"][data-id="%s"]:checked' % x).count(): p.locator('[data-a="rel"][data-m="Lunch"][data-id="%s"]' % x).click()
     p.locator('[data-a="rel"][data-m="Lunch"][data-id="bea"]').click(); p.locator('[data-a="relo"][data-m="Lunch"]').click(); p.wait_for_timeout(150)
     assert p.locator('#oth_Lunch').count() == 1 and 'Other food' in body(p)
-    tapt(p, 'Next: quantities for today'); assert 'Lunch: write what Other is, or untick it.' in body(p)
+    tapt(p, 'Next: quantities for today'); assert 'Write what Other is, or untick it.' in body(p)
     p.fill('#oth_Lunch', 'Vegetables'); shot(p, '32_menu_other'); tapt(p, 'Next: quantities for today'); p.wait_for_timeout(600)
     db = json.loads(urllib.request.urlopen(B + '/__dump').read()); mn = [e for e in db['entries'] if not e.get('del') and e['type'] == 'dmenu' and e['centre'] == 'NKW' and e['date'] == '2026-11-19'][0]['data']
     assert mn['meals']['Lunch']['relish'] == ['bea'] and mn['meals']['Lunch']['other'] == 'Vegetables', mn
@@ -964,6 +966,7 @@ with sync_playwright() as pw:
     # the office (here the Notes page of the Deliveries access): the photos to check, one at a time
     p.evaluate("go('deliver')"); p.wait_for_timeout(1200)
     dayOpen(p); t = body(p); assert '3 photos to check' in t and 'Check the next photo' in t, t[:700]
+    p.locator('.ovfold__b[data-k="inboxall"]').click(); p.wait_for_timeout(150)   # beta 1.43: every part opens closed
     assert 'All the photos to check (3)' in t and p.locator('[data-a="inboxPick"]').count() == 3, t[:900]   # beta 1.47: browse the photos
     tapt(p, 'Check the next photo'); p.wait_for_timeout(1500)
     dayOpen(p); t = body(p); assert 'New delivery note' in t and 'check every number with the photo' in t and 'Photo taken on' in t and p.input_value('#nno') == '28301' and p.input_value('#q_mm') == '12' and p.locator('main img.photo.rdimg.rdbig').count() == 1, t[:700]

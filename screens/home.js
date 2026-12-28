@@ -27,8 +27,7 @@ function homeTodo(db, cs, t) {
         out.push(a.sure ? [0, c, tag('danger', 'Food missing'), what, 'Ask the head cook where it went.', at]
           : [1, c, tag('warn', 'To check'), what + ' The food taken out is not written on ' + wdTxt + '.', 'Ask them to write the food of ' + (wd.length > 1 ? 'those days' : 'that day') + '.', at]);
       });
-      if (a.unaccBig && a.unacc > 0) out.push([1, c, tag('warn', 'To check'), wk + plural(a.unacc, 'portion', 'portions') + ' cooked and not eaten, not left.', 'Ask where these portions went.', at]);
-      if (a.unaccBig && a.unacc < 0) out.push([1, c, tag('warn', 'To check'), wk + plural(-a.unacc, 'portion', 'portions') + ' more eaten and left than cooked.', 'Ask them to check the portions cooked.', at]);
+      if (a.unaccBig) { var uw = unaccWeek(a); out.push([1, c, tag('warn', 'To check'), uw.txt, a.unacc > 0 ? 'Ask where these portions went.' : 'Ask them to check the portions of ' + (uw.n > 1 ? 'these days' : 'this day') + '.', at]); }
       if ((a.maybe || []).length && wd.length && !a.missing.length) out.push([2, c, tag('', 'Not written'), 'Nothing is written on ' + wdTxt + '. The food taken out and the portions of ' + (wd.length > 1 ? 'those days are' : 'that day are') + ' not known.', 'Ask them to write the food and the portions of ' + (wd.length > 1 ? 'those days' : 'that day') + '.', at]);
       (a.late || []).forEach(function (m) { out.push([3, c, tag('', 'Note'), wk + 'note ' + m.no + ' (' + esc(hmFood(db, m.id, m.n)) + ', ' + hmDay(m.date) + ') may have come after the weekly stock count.', 'Check the date on the paper note.', at]); });
     });

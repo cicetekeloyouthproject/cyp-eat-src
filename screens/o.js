@@ -63,7 +63,20 @@ SCREENS.ovcentre = function () {
     weekNotesCard(db, c, a) + phoneFold('plan', 'Menu of the week and order', '', orderCard(db, c, S.week, wide) + planCard(db, cs, c.id, wide)) + h2('Fridge count') + checkCard(db, c.id, wide);
 };
 /* beta 1.34 (Mauro, 1/12: "che significa not accounted?"): the same words wherever the number is shown */
-var UNACC_TXT = 'Portions cooked and neither eaten nor left (cooked − eaten − left). Above 0 some portions went without a count, and below 0 a count or the portions cooked are wrong.';
+var UNACC_TXT = 'Not accounted is cooked − eaten − left. Above 0, some portions are missing. Below 0, one of the numbers is wrong.';
+/* beta 1.69 (Mauro, 28/12: "45 portions more eaten and left than cooked" was not clear): the three numbers as they are written, then what they mean */
+function unaccWords(cooked, left, n) {
+  var eaten = cooked - left - n;
+  return nf(cooked) + (cooked === 1 ? ' portion' : ' portions') + ' cooked, but ' + nf(eaten) + ' eaten and ' + nf(left) + ' left. ' + unaccEnd(n);
+}
+function unaccEnd(n) { return n > 0 ? plural(n, 'portion is', 'portions are') + ' missing.' : 'One of these numbers is wrong.'; }
+/* the same for a week: the days out of the margin on the side of the week, and their numbers together */
+function unaccWeek(a) {
+  var L = a.days.filter(function (x) { return x.unaccBig && (x.unacc > 0) === (a.unacc > 0); }), c = 0, l = 0, n = 0;
+  L.forEach(function (x) { c += x.cooked; l += x.left; n += x.unacc; });
+  var D = L.map(function (x) { return hmDay(x.date); });
+  return { n: D.length, txt: (D.length > 1 ? D.slice(0, -1).join(', ') + ' and ' : '') + D[D.length - 1] + ': ' + unaccWords(c, l, n) };
+}
 /* beta 1.39: the fridge of each canteen, this week and the week before: when it was counted and what it found */
 function fridgeCell(a) { return a.fridge ? (a.missing.length ? shortTag(a) : tag('ok', 'Counted ' + WD[eatWeekday(a.fridge)])) : (a.ended ? tag('', 'Not counted') : 'Not yet'); }
 function fridgeCard(db, cs, mon, t, wide) {
@@ -176,8 +189,7 @@ function accChecks(db, cs, accs) {
   cs.forEach(function (c, i) {
     var a = accs[i], nm = esc(shown(c.name));
     a.missing.forEach(function (m) { var it = eatItem(db, m.id); out.push([a.sure ? 0 : 1, c, nm + ': ' + esc(qtyUnit(m.n, m.unit)) + (m.unit.toLowerCase().indexOf(it.name.toLowerCase().slice(0, 4)) === 0 ? '' : ' of ' + esc(it.name.toLowerCase())) + ' missing in the weekly stock count of ' + dayName(a.fridge) + (m.portions ? ', about ' + plural(m.portions, 'portion', 'portions') : '') + (m.about ? ' (counted "about")' : '') + '.' + (a.sure ? '' : ' The food taken out is not written on ' + a.noFood.filter(function (d) { var k = eatWeekday(d); return k !== 6 && k !== 0; }).map(dayName).join(', ') + '.')]); });
-    if (a.unaccBig && a.unacc > 0) out.push([1, c, nm + ': ' + plural(a.unacc, 'portion', 'portions') + ' cooked and not accounted on ' + plural(a.unaccDays, 'day', 'days') + '.']);
-    if (a.unaccBig && a.unacc < 0) out.push([1, c, nm + ': ' + plural(-a.unacc, 'portion', 'portions') + ' more eaten and left than cooked. The portions cooked or counted are wrong.']);
+    if (a.unaccBig) out.push([1, c, nm + ', ' + unaccWeek(a).txt]);
   });
   return out.sort(function (x, y) { return x[0] - y[0]; });
 }
@@ -253,9 +265,9 @@ function scoreLine(db, p) {
     else t.push(only && only.unit === 'kg' ? nf(p.cooked) + ' portions cooked with ' + meatWords(db, p.meat) + ': ' + Math.round(p.per * 1000) + ' g a portion, the reference is ' + Math.round(p.meat[0].size * 1000) + ' g.'
       : nf(p.cooked) + ' portions cooked with ' + meatWords(db, p.meat) + ': enough for ' + nf(p.refP) + ' portions at the reference.');
   }
-  if (p.leftBad) t.push((p.eaten != null ? nf(p.eaten) + ' ate, ' : '') + plural(p.left, 'portion', 'portions') + ' left (' + Math.round(100 * p.leftPct) + '% of ' + nf(p.cooked) + ' cooked).');
+  if (p.leftBad) t.push((p.eaten != null ? nf(p.eaten) + ' ate, ' : '') + plural(p.left, 'portion', 'portions') + ' left (' + Math.round(100 * p.leftPct) + '% of ' + nf(p.cooked) + ' cooked).' + (p.unaccBad && p.eaten != null ? ' ' + unaccEnd(p.unacc) : ''));
   if (p.plan && p.cooked && Math.abs(p.cooked - p.plan) > 0.1 * p.plan && (p.protein || p.leftBad)) t.push('The menu of the week said ' + nf(p.plan) + ' portions' + (p.why ? ' (written: "' + esc(p.why) + '")' : '') + '.');
-  if (p.unaccBad) t.push(p.unacc > 0 ? plural(p.unacc, 'portion', 'portions') + ' cooked and neither eaten nor left.' : plural(-p.unacc, 'portion', 'portions') + ' more eaten and left than cooked: a count is wrong.');
+  if (p.unaccBad && !(p.leftBad && p.eaten != null)) t.push(unaccWords(p.cooked, p.left, p.unacc));
   return t.join(' ');
 }
 function scoreCard(db, c, s) {

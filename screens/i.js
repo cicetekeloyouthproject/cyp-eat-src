@@ -128,7 +128,7 @@ function dayNumbers() {
     row('Cooked', u.cookedP != null ? u.cookedP : '–', u.cookedP != null ? '' : 'Write it in Quantities') +
     row('Eaten', u.base != null ? u.base : '–', u.base ? eatenWords(db, c, u) : '') +
     row('Left', u.remained != null ? u.leftPortions : '–', u.remained == null ? 'Write it above' : '') +
-    row('Not accounted', ua == null ? '–' : ua, ua == null ? '' : (ua === 0 ? tag('ok', 'All accounted for') : (ua > 0 ? tag('warn', ua + ' portions not accounted') : tag('warn', (-ua) + ' more than cooked'))), 'daynum__r--tot') +
+    row('Not accounted', ua == null ? '–' : ua, ua == null ? '' : (ua === 0 ? tag('ok', 'All accounted for') : (ua > 0 ? tag('warn', plural(ua, 'portion is', 'portions are') + ' missing') : tag('warn', 'One of these numbers is wrong'))), 'daynum__r--tot') +
     '</div>', 'data-daynum');
 }
 function balanceHtml() {
