@@ -21,6 +21,8 @@ const store = { key: () => 'testkey', partKey: (m) => m + '.testkey', now: () =>
     /* beta 1.71: two readings that do not agree (the app asks for them with twice): eggs 5 or 2, the note beside with no red number */
     if (readerMode === 'doubt') { const n = (q, x) => Object.assign({ clear: true, no: '29761', date: '', centre: 'MIN', q, recv: 'Renard', remark: '' }, x), side = { clear: false, no: '', date: '', centre: 'MIN', q: { egg: 7 } };
       return { ok: true, photo: 'photo_doubt_29761', reads: twice ? C.eatReadMerge([n({ egg: 5, chk: 4 }), side], [n({ egg: 2, chk: 4, prk: 30 }, { no: '29761' })]) : [n({ egg: 5, chk: 4 })] }; }
+    /* one of the two readers was busy: the note was read once */
+    if (readerMode === 'once') return { ok: true, photo: 'photo_once_29764', reads: [Object.assign({ clear: true, no: '29764', date: '', centre: 'MIN', q: { egg: 5 }, recv: '', remark: '' }, twice ? { once: true } : {})] };
     if (readerMode === 'doubtno') return { ok: true, photo: 'photo_doubt_29762', reads: C.eatReadMerge([{ clear: true, no: '29762', date: '', centre: 'LUI', q: { egg: 2 } }], [{ clear: true, no: '29752', date: '', centre: 'LUI', q: { egg: 3 } }]) };
     if (readerMode === 'two') return { ok: true, photo: 'photo_two_notes_12345', reads: [
       { clear: true, no: '28302', date: '', centre: 'LUI', q: { egg: 10 }, recv: 'Renard', remark: '' },

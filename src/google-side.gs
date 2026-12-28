@@ -256,25 +256,29 @@ function readCall_(img, db, cfg, before, skip, shot) {
   var r = gemini_(readText_(db, cfg, before, skip, shot), img, cfg, ex); if (!r.ok) return r;
   return { ok: true, notes: readNotes_(r.json, db, before, skip), model: r.model, ms: r.ms };
 }
-/* beta 1.71 (comment of Mauro, 28/12: 02 trays read as 5): on 18 saved notes every way of asking read 14 quantities right, but not the same 14.
-   So the photo is read twice at the same time: as before, and with the shape of the digits of this clerk explained and more time to think
-   (READ_HAND, READ_SECOND). eatReadMerge (core.js) leaves empty the quantities the two readings do not agree on, for the person to write.
-   When one of the two readings does not come (busy), the other is used alone. The second one is always Gemini: free, 500 calls a day. */
-var READ_SECOND = { name: 'second', models: ['gemini-flash-lite-latest'], high: false, prior: true, think: 'high' };
+/* beta 1.71 (comment of Mauro, 28/12: 02 trays read as 5). One reader alone changes its mind: Claude read 02 as 5, 5 and then 2 on the same photo,
+   16 chickens as 16, 6 and 15. So the photo goes to two readers at the same time: the one of before, and Gemini Flash-Lite with the shape of
+   the digits of this clerk explained (READ_HAND). eatReadMerge (core.js) leaves empty the quantities they do not agree on, for the person to
+   write. Measured on 16 saved notes (28/12): 12 read right; 3 with two different quantities, so left empty; 1 blurred (saved 07) read 03 by both.
+   Gemini is asked with two models at the same time (each has its own free limit, 15 a minute and 500 a day) and the first of the list that
+   answers is used: one model alone was busy on 5 photos of 8. With no second reading the note says so (once) and the app asks to look twice. */
+var READ_SECOND = { name: 'second', models: ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest'], high: false, prior: true };
 var READ_HAND = ' The clerk writes in capital letters and some digits look like letters: the 2 looks like an R or a Z (0R is 02, two), the 4 looks like an A (0A is 04, four; 3AKG is 34 kg), the 7 looks like a T or an F (0T is 07, seven), the 5 has a flat line on top. ' +
   'The date on the same note shows the same hand: use its digits (the day, 12 for December, the year) to recognise the digits of the quantity. Pork, beans and fish usually have two digits before KG: read both. ' +
   'A note cut at the edge of the photo, or with no red number in sight, has "readable" false; never give its quantity to the note beside it.';
 /* Who reads: with the key of Claude (beta 1.49) Claude as before and Gemini beside it, two readers that do not make the same mistakes;
-   with the key of Gemini alone, Gemini twice; with the key of Claude alone, one reading (a second one would use up the credits) */
+   with the key of Gemini alone, two readings of Gemini; with the key of Claude alone, one reading (a second one would use up the credits) */
 function readTwo_(img, db, before, skip, shot) {
-  var cfg = readCfg_(), key = props_().getProperty('geminiKey'), cl = !!props_().getProperty('claudeKey'), t0 = Date.now();
-  if (!key || !UrlFetchApp.fetchAll) return readCall_(img, db, cfg, before, skip, shot);
-  var ex = readerExamples_(db, skip, before), text = readText_(db, cfg, before, skip, shot), rs;
-  try { rs = UrlFetchApp.fetchAll([cl ? claudeReq_(text, img, ex) : gemReq_(cfg.models[0], key, text, img, cfg, ex), gemReq_(READ_SECOND.models[0], key, text + READ_HAND, img, READ_SECOND, ex)]); } catch (e) { return readCall_(img, db, cfg, before, skip, shot); }
-  var js = rs.map(function (x, i) { return x.getResponseCode() !== 200 ? null : (cl && !i ? claudeJson_(x) : gemJson_(x)); });
-  if (!js[0] && !js[1]) return readCall_(img, db, cfg, before, skip, shot);
-  var ns = js.map(function (x) { return x ? readNotes_(x, db, before, skip) : null; }), who = [cl ? claudeModel_() : cfg.models[0], READ_SECOND.models[0]];
-  return { ok: true, notes: ns[0] && ns[1] ? eatReadMerge(ns[0], ns[1]) : ns[0] || ns[1], model: who.filter(function (w, i) { return ns[i]; }).join(' + '), ms: Date.now() - t0, twice: !!(ns[0] && ns[1]) };
+  var cfg = readCfg_(), key = props_().getProperty('geminiKey'), cl = !!props_().getProperty('claudeKey'), t0 = Date.now(), rs = null;
+  function alone() { var r = readCall_(img, db, cfg, before, skip, shot); if (r.ok) r.notes.forEach(function (n) { n.once = true; }); return r; }
+  if (!key || !UrlFetchApp.fetchAll) return alone();
+  var ex = readerExamples_(db, skip, before), text = readText_(db, cfg, before, skip, shot);
+  try { rs = UrlFetchApp.fetchAll([cl ? claudeReq_(text, img, ex) : gemReq_(cfg.models[0], key, text, img, cfg, ex)].concat(READ_SECOND.models.map(function (m) { return gemReq_(m, key, text + READ_HAND, img, READ_SECOND, ex); }))); } catch (e) { return alone(); }
+  var who = [cl ? claudeModel_() : cfg.models[0]].concat(READ_SECOND.models), got = [];
+  rs.forEach(function (x, i) { var j = x.getResponseCode() !== 200 ? null : (cl && !i ? claudeJson_(x) : gemJson_(x)); if (j && got.length < 2) got.push({ who: who[i], notes: readNotes_(j, db, before, skip) }); });
+  if (!got.length) return alone();
+  if (got.length < 2) got[0].notes.forEach(function (n) { n.once = true; });
+  return { ok: true, notes: got.length < 2 ? got[0].notes : eatReadMerge(got[0].notes, got[1].notes), model: got.map(function (g) { return g.who; }).join(' + '), ms: Date.now() - t0, twice: got.length > 1 };
 }
 /* beta 1.23 (review 1/12): one call to Gemini for the two readers (delivery notes, menu of the week): the models in turn, the JSON answer.
    404: the model name is gone (or not open to this key); 500/503: the model is busy ("high demand", 24/11); 400 on the high resolution

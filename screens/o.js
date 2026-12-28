@@ -852,7 +852,7 @@ function rdApply(rd) {
 }
 /* what the photo says goes only where the form is still empty: what the person wrote stays */
 function rdFill(f, r) {
-  f.read = { no: r.no || '', date: r.date || '', centre: r.centre || '', q: r.q1 || r.q || {} }; f.noDoubt = r.noDoubt || null;   /* beta 1.47: kept with the note, to teach the reader */
+  f.read = { no: r.no || '', date: r.date || '', centre: r.centre || '', q: r.q1 || r.q || {} }; f.noDoubt = r.noDoubt || null; f.once = !!r.once;   /* beta 1.47: kept with the note, to teach the reader */
   var db = view(), shot = S.rd && S.rd.at ? eatToday(S.rd.at) : todayStr();
   if (!f.no && r.no) f.no = String(r.no);
   /* beta 1.47: a red number not read: the next number of the booklet used last, to check */
@@ -897,7 +897,8 @@ function rdBox(f) {
   if (rd.state === 'reading') return img + '<p role="status" class="small">Reading the photo… <strong class="num" id="rdsec">' + Math.round((Date.now() - rd.t0) / 1000) + '</strong> s. You can write the note meanwhile.</p>';
   if (rd.state === 'offline') return img + banner('warn', 'There is no internet, so write the note by hand; the photo is not sent.');
   if (rd.state === 'failed') return img + banner('warn', 'The photo could not be read (' + esc(rd.why) + '). Write the note here' + (rd.photo ? '. The photo stays with it.' : '.'));
-  return img + banner('warn', (rd.inbox ? 'Filled in from the photo, so check every number with the photo.' : 'Filled in from the photo, so check every number with the paper.') + readerWeak() + ((rd.cut || []).length ? ' Note ' + rd.cut.map(esc).join(', ') + ' is cut at the edge of the photo and is left out. Save it from its own photo.' : '') + (rd.side ? ' The note beside, with no red number in sight, is left out.' : '') + (rdDoubts(f).length ? ' Not clear: ' + listWords(rdDoubts(f).map(function (k) { return esc(eatItem(view(), k).name.toLowerCase()); })) + '. Write the quantity below.' : '') + (rd.reads.length > rd.i + 1 ? ' The photo has ' + rd.reads.length + ' notes. The next one opens after you save this one.' : ''));
+  return img + banner('warn', (rd.inbox ? 'Filled in from the photo, so check every number with the photo.' : 'Filled in from the photo, so check every number with the paper.') + readerWeak() + ((rd.cut || []).length ? ' Note ' + rd.cut.map(esc).join(', ') + ' is cut at the edge of the photo and is left out. Save it from its own photo.' : '') + (rd.side ? ' The note beside, with no red number in sight, is left out.' : '') + (rdDoubts(f).length ? ' Not clear: ' + listWords(rdDoubts(f).map(function (k) { return esc(eatItem(view(), k).name.toLowerCase()); })) + '. Write the quantity below.' : '') +
+    (f.once ? ' This photo was read only once, so look twice at each quantity.' : '') + (rd.reads.length > rd.i + 1 ? ' The photo has ' + rd.reads.length + ' notes. The next one opens after you save this one.' : ''));
 }
 A.dvRetry = function () { if (S.dv && S.dv.data) dvRead(); };
 A.say = function () { try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance('The photo says: ' + S.dv.sentence + ' Is this correct?'); u.lang = 'en-GB'; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) {} };

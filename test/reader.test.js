@@ -135,24 +135,30 @@ assert.ok(calls[0].body.contents[0].parts[0].text.indexOf('28317 (Mealie meal)')
 {
   const nt = (q) => ok({ notes: [{ readable: true, note_number: '29755', date: '2026-12-25', place: 'Minsundu', items: [{ written: q, item: 'egg', quantity: Number(q) }] }] }); let all = [], sent = [];
   g.UrlFetchApp.fetchAll = (rq) => { sent = rq; return rq.map((_, i) => ({ getResponseCode: () => all[i].code, getContentText: () => all[i].text })); };
-  all = [nt('5'), nt('02')]; calls.length = 0; answers = []; let t = JSON.parse(JSON.stringify(g.readTwo_('QUJD', db, '', '', '2026-12-28T12:00:00Z')));
-  assert.ok(t.ok && t.twice, JSON.stringify(t)); assert.deepEqual(t.notes[0].doubt, { egg: [5, 2] }); assert.deepEqual(t.notes[0].q, {}); assert.equal(calls.length, 0);
-  const b1 = JSON.parse(sent[0].payload), b2 = JSON.parse(sent[1].payload); assert.equal(sent.length, 2); assert.ok(sent.every((x) => x.method === 'post' && x.muteHttpExceptions && x.headers['x-goog-api-key'] === 'TESTKEY' && !/TESTKEY/.test(x.url + x.payload)));
-  assert.equal(b1.generationConfig.thinkingConfig, undefined); assert.equal(b2.generationConfig.thinkingConfig.thinkingLevel, 'high'); assert.ok(!/looks like an R/.test(b1.contents[0].parts[0].text) && /looks like an R or a Z/.test(b2.contents[0].parts[0].text));
-  all = [nt('5'), { code: 503, text: 'busy' }]; t = JSON.parse(JSON.stringify(g.readTwo_('QUJD', db))); assert.ok(t.ok && !t.twice && t.notes[0].q.egg === 5 && !t.notes[0].doubt);
-  all = [{ code: 503, text: 'busy' }, nt('02')]; t = JSON.parse(JSON.stringify(g.readTwo_('QUJD', db))); assert.ok(t.ok && !t.twice && t.notes[0].q.egg === 2);
-  all = [{ code: 503, text: 'busy' }, { code: 429, text: 'busy' }]; answers = [{ code: 503, text: 'busy' }, nt('4')]; t = JSON.parse(JSON.stringify(g.readTwo_('QUJD', db))); assert.ok(t.ok && t.notes[0].q.egg === 4 && calls.length === 2);   // the second model, as before
-  all = [{ code: 503, text: 'busy' }, { code: 503, text: 'busy' }]; answers = [{ code: 503, text: 'b' }, { code: 503, text: 'b' }]; assert.equal(g.readTwo_('QUJD', db).error, 'reader_busy');
-  g.UrlFetchApp.fetchAll = () => { throw new Error('address not available'); }; answers = [nt('3')]; t = g.readTwo_('QUJD', db); assert.ok(t.ok && t.notes[0].q.egg === 3);
+  const busy = (c) => ({ code: c || 503, text: 'busy' }), two = () => JSON.parse(JSON.stringify(g.readTwo_('QUJD', db)));
+  all = [nt('5'), nt('02'), nt('5')]; calls.length = 0; answers = []; let t = JSON.parse(JSON.stringify(g.readTwo_('QUJD', db, '', '', '2026-12-28T12:00:00Z')));
+  assert.ok(t.ok && t.twice && !t.notes[0].once, JSON.stringify(t)); assert.deepEqual(t.notes[0].doubt, { egg: [5, 2] }); assert.deepEqual(t.notes[0].q, {}); assert.equal(calls.length, 0);
+  const body = (i) => JSON.parse(sent[i].payload).contents[0].parts[0].text; assert.equal(sent.length, 3); assert.ok(sent.every((x) => x.method === 'post' && x.muteHttpExceptions && x.headers['x-goog-api-key'] === 'TESTKEY' && !/TESTKEY/.test(x.url + x.payload)));
+  assert.ok(!/looks like an R/.test(body(0)) && /looks like an R or a Z/.test(body(1)) && /looks like an R or a Z/.test(body(2))); assert.notEqual(sent[1].url, sent[2].url);
+  all = [nt('5'), busy(), nt('02')]; t = two(); assert.ok(t.ok && t.twice && !t.notes[0].once); assert.deepEqual(t.notes[0].doubt, { egg: [5, 2] });   // the other model of Gemini answers
+  all = [nt('5'), busy(), busy(429)]; t = two(); assert.ok(t.ok && !t.twice && t.notes[0].once && t.notes[0].q.egg === 5 && !t.notes[0].doubt);
+  all = [busy(), nt('02'), nt('02')]; t = two(); assert.ok(t.ok && t.twice && t.notes[0].q.egg === 2 && !t.notes[0].once);
+  all = [busy(), busy(429), nt('02')]; t = two(); assert.ok(t.ok && !t.twice && t.notes[0].once && t.notes[0].q.egg === 2);
+  all = [busy(), busy(429), busy()]; answers = [busy(), nt('4')]; t = two(); assert.ok(t.ok && t.notes[0].once && t.notes[0].q.egg === 4 && calls.length === 2);   // the second model, as before
+  answers = [busy(), busy()]; assert.equal(g.readTwo_('QUJD', db).error, 'reader_busy');
+  g.UrlFetchApp.fetchAll = () => { throw new Error('address not available'); }; answers = [nt('3')]; t = two(); assert.ok(t.ok && t.notes[0].once && t.notes[0].q.egg === 3);
   /* the real script has the two keys: Claude reads as before, Gemini beside it; each one alone when the other does not answer */
   const cl = (q) => ({ code: 200, text: JSON.stringify({ content: [{ type: 'text', text: '```json\n' + JSON.stringify({ notes: [{ readable: true, note_number: '29755', date: '2026-12-25', place: 'Minsundu', items: [{ written: q, item: 'egg', quantity: Number(q) }] }] }) + '\n```' }] }) });
   props.claudeKey = 'sk-ant-TEST'; g.UrlFetchApp.fetchAll = (rq) => { sent = rq; return rq.map((_, i) => ({ getResponseCode: () => all[i].code, getContentText: () => all[i].text })); };
-  all = [cl('5'), nt('02')]; calls.length = 0; t = JSON.parse(JSON.stringify(g.readTwo_('QUJD', db))); assert.ok(t.ok && t.twice && calls.length === 0); assert.deepEqual(t.notes[0].doubt, { egg: [5, 2] }); assert.equal(t.model, 'claude-haiku-5-5 + gemini-flash-lite-latest');
-  assert.equal(sent.length, 2); assert.ok(/api\.anthropic\.com/.test(sent[0].url) && sent[0].headers['x-api-key'] === 'sk-ant-TEST' && /generativelanguage/.test(sent[1].url) && sent[1].headers['x-goog-api-key'] === 'TESTKEY' && !JSON.stringify(sent[1]).includes('sk-ant') && !/looks like an R/.test(sent[0].payload) && /looks like an R/.test(sent[1].payload));
-  all = [{ code: 429, text: 'credits' }, nt('02')]; t = g.readTwo_('QUJD', db); assert.ok(t.ok && !t.twice && t.notes[0].q.egg === 2 && t.model === 'gemini-flash-lite-latest');
-  all = [cl('5'), { code: 503, text: 'busy' }]; t = g.readTwo_('QUJD', db); assert.ok(t.ok && !t.twice && t.notes[0].q.egg === 5 && t.model === 'claude-haiku-5-5');
-  all = [{ code: 200, text: '{"content":[{"type":"text","text":"I cannot read it"}]}' }, nt('02')]; assert.equal(g.readTwo_('QUJD', db).notes[0].q.egg, 2);
-  const gk = props.geminiKey; delete props.geminiKey; answers = [cl('4')]; sent = []; t = g.readTwo_('QUJD', db); assert.ok(t.ok && t.notes[0].q.egg === 4 && sent.length === 0); props.geminiKey = gk; delete props.claudeKey;   // the key of Claude alone: one reading
+  all = [cl('5'), nt('02'), nt('02')]; calls.length = 0; t = two(); assert.ok(t.ok && t.twice && calls.length === 0); assert.deepEqual(t.notes[0].doubt, { egg: [5, 2] }); assert.equal(t.model, 'claude-haiku-5-5 + gemini-3.5-flash-lite');
+  assert.equal(sent.length, 3); assert.ok(/api\.anthropic\.com/.test(sent[0].url) && sent[0].headers['x-api-key'] === 'sk-ant-TEST' && !/looks like an R/.test(sent[0].payload));
+  assert.ok(sent.slice(1).every((x) => /generativelanguage/.test(x.url) && x.headers['x-goog-api-key'] === 'TESTKEY' && !JSON.stringify(x).includes('sk-ant') && /looks like an R/.test(x.payload)));
+  all = [cl('5'), busy(429), nt('02')]; t = two(); assert.ok(t.twice && t.notes[0].doubt.egg[1] === 2 && t.model === 'claude-haiku-5-5 + gemini-flash-lite-latest');
+  all = [cl('2'), nt('02'), busy()]; t = two(); assert.ok(t.twice && t.notes[0].q.egg === 2 && !t.notes[0].doubt && !t.notes[0].once);
+  all = [busy(429), busy(), nt('02')]; t = two(); assert.ok(t.ok && !t.twice && t.notes[0].once && t.notes[0].q.egg === 2 && t.model === 'gemini-flash-lite-latest');
+  all = [cl('5'), busy(), busy()]; t = two(); assert.ok(t.ok && !t.twice && t.notes[0].once && t.notes[0].q.egg === 5 && t.model === 'claude-haiku-5-5');
+  all = [{ code: 200, text: '{"content":[{"type":"text","text":"I cannot read it"}]}' }, nt('02'), busy()]; assert.equal(two().notes[0].q.egg, 2);
+  const gk = props.geminiKey; delete props.geminiKey; answers = [cl('4')]; sent = []; t = two(); assert.ok(t.ok && t.notes[0].once && t.notes[0].q.egg === 4 && sent.length === 0); props.geminiKey = gk; delete props.claudeKey;   // the key of Claude alone: one reading
   /* an app before 1.71 (no twice) gets one reading, with no doubt */
   let n2 = 0; g.UrlFetchApp.fetchAll = (rq) => { n2++; return rq.map((_, i) => ({ getResponseCode: () => 200, getContentText: () => nt(i ? '02' : '5').text })); };
   g.Utilities.newBlob = () => ({}); g.Utilities.base64Decode = () => []; g.photoFolder_ = () => ({ createFile: () => ({ getId: () => 'PHOTO1' }) });

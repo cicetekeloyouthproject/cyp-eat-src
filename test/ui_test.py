@@ -46,6 +46,9 @@ def today(p, centre=None):
     # before counting: the calendar, and the day confirmed
     dayOpen(p); t = body(p); assert p.locator('h1:text-is("Choose the day")').count() == 1 and 'November 2026' in t and 'Thu 19 Nov · today' in t and 'Tap: +1' not in t, t[:400]
     p.locator('[data-a="dayConfirm"]').click(); p.wait_for_timeout(150)
+def deliv(p):   # beta 1.71: the PIN of Deliveries is asked once on each phone, then one tap opens it
+    p.locator('[data-a="mode"][data-m="delivery"]').click(); p.wait_for_timeout(250)
+    if p.locator('.keys').count(): pin(p, '5555')
 def signout(p): p.locator('.hdme summary').click(); p.wait_for_timeout(100); p.locator('[data-a="switchAsk"]').click(); p.wait_for_timeout(200)   # beta 1.7: back to the three accesses; beta 1.65: in the menu of the initials
 def pick(p, sel, value): p.select_option(sel, value); p.wait_for_timeout(120)
 # a small JPEG for the photo of a delivery note
@@ -161,10 +164,8 @@ with sync_playwright() as pw:
     p.evaluate("camReset()"); p.wait_for_timeout(100); assert 'Photo' in p.inner_text('main label.snap-btn') and 'is-busy' not in p.get_attribute('main label.snap-btn', 'class')
     # beta 1.26: a PIN this phone already checked opens at once, even when the Google script is slow; it is checked again behind
     urllib.request.urlopen(B + '/__slow?ms=4000').read(); signout(p); t0 = time.time()
-    p.locator('[data-a="mode"][data-m="delivery"]').click()
-    for d in '5555': p.locator('.keys button[data-k="%s"]' % d).click()
-    p.locator('.keys button[data-k="ok"]').click(); p.wait_for_timeout(300)
-    assert p.locator('label.snap-btn').count() == 1, body(p)[:300]
+    p.locator('[data-a="mode"][data-m="delivery"]').click(); p.wait_for_timeout(300)   # beta 1.71: one tap, the PIN is not asked again on this phone
+    assert p.locator('label.snap-btn').count() == 1 and p.locator('.keys').count() == 0, body(p)[:300]
     urllib.request.urlopen(B + '/__slow?ms=0').read(); p.wait_for_timeout(4200)
     assert p.locator('label.snap-btn').count() == 1   # the check behind said yes: still in
     # beta 1.36: a sending that never answers gives up, and the next sending goes (S.syncing stayed on until the app was opened again)
@@ -939,7 +940,7 @@ with sync_playwright() as pw:
     # by themselves; the phone does not wait for the reading and does not check the note; the office checks each photo
     def inbox(): return json.loads(urllib.request.urlopen(B + '/__inbox').read())
     urllib.request.urlopen(B + '/__reader?mode=ok').read()
-    signout(p); p.locator('[data-a="mode"][data-m="delivery"]').click(); pin(p, '5555'); p.wait_for_timeout(400)
+    signout(p); deliv(p); p.wait_for_timeout(400)
     dayOpen(p); t = body(p); assert p.locator('label.snap-btn').count() == 1 and 'photo today' not in t and 'photos today' not in t and 'still to send' not in t and p.locator('.snap-mark').count() == 0, t[:400]
     # beta 1.17 (Mauro, 30/11: the Chrome menu of the office phone has no way to put the app on the home screen): its own button, also after "Not now"
     assert p.evaluate("KV.get('installNo', false)") or True
@@ -1019,7 +1020,7 @@ with sync_playwright() as pw:
     # an Enter data phone never sees the photos to check
     assert p.evaluate("(() => { const m = S.sess.mode; S.sess.mode = 'entry'; const r = inboxCard(); S.sess.mode = m; return r; })()") == ''
     # beta 1.16 (Mauro, 30/11): the note written by hand in English or Bemba, Bemba with the flag of Zambia
-    signout(p); p.locator('[data-a="mode"][data-m="delivery"]').click(); pin(p, '5555'); p.wait_for_timeout(400)
+    signout(p); deliv(p); p.wait_for_timeout(400)
     p.locator('[data-a="dvHand"]').click(); p.wait_for_timeout(200); assert p.locator('[data-a="go"][data-to="snap"]').count() == 1
     dayOpen(p); t = body(p); assert 'English' in t and 'Icibemba' in t and 'New delivery note' in t and p.locator('.langpick svg.flag').count() == 1, t[:500]
     p.locator('[data-a="lang"][data-v="bem"]').click(); p.wait_for_timeout(150)
@@ -1054,7 +1055,7 @@ with sync_playwright() as pw:
     st = live('staff', 'NKW'); assert len(st) == 1 and st[0]['data']['n'] == 4 and st[0]['mode'] == 'entry', st   # sent signed out, as Enter data
     assert q.evaluate("S.queue.length") == 0 and 'waiting to be sent' not in body(q)
     # signed out offline again, then Deliveries signs in: the change of Enter data is not refused (Deliveries signed in once with internet before)
-    q.locator('[data-a="mode"][data-m="delivery"]').click(); pin(q, '5555'); q.wait_for_timeout(300); signout(q)
+    deliv(q); q.wait_for_timeout(300); signout(q)
     q.locator('[data-a="mode"][data-m="entry"]').click(); pin(q, '1234'); q.wait_for_timeout(300)
     if q.locator('[data-a="pickName"]').count(): q.locator('[data-a="pickName"]').first.click(); q.wait_for_timeout(150)
     if q.locator('[data-a="pickCentre"][data-id="NKW"]').count(): q.locator('[data-a="pickCentre"][data-id="NKW"]').click(); q.wait_for_timeout(150)
@@ -1062,7 +1063,7 @@ with sync_playwright() as pw:
     assert q.evaluate("S.sess.centre") == 'NKW', q.evaluate("S.sess")
     ctx.set_offline(True); urllib.request.urlopen(B + '/__down').read()
     q.evaluate("saveEntry('staff', '', { n: 5 }, '2026-11-19')"); q.wait_for_timeout(200); signout(q)
-    q.locator('[data-a="mode"][data-m="delivery"]').click(); pin(q, '5555'); q.wait_for_timeout(300)
+    deliv(q); q.wait_for_timeout(300)
     ctx.set_offline(False); urllib.request.urlopen(B + '/__up').read(); q.evaluate("window.dispatchEvent(new Event('online'))"); q.wait_for_timeout(3000)
     st = live('staff', 'NKW'); assert len(st) == 1 and st[0]['data']['n'] == 5 and st[0]['mode'] == 'entry' and 'refused' not in body(q), (st, body(q)[:300])
     # two tabs of the same phone, both offline: neither list is lost
