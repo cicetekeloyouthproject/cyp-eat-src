@@ -950,6 +950,10 @@ A.hideNotice = function () { S.notice = ''; render(); };
 function openWithLink(text) {
   var cfg = parseLink(text);
   if (!cfg) { S.msg = 'This is not the CYP EAT link, so copy the whole link from the message.'; return render(); }
+  linkIn(cfg);
+}
+/* this device has the link of the staff now: from the message, or from the work account (open.js) */
+function linkIn(cfg) {
   useLink(cfg); S.msg = ''; S.f = {}; readLink(); S.scr = 'signin'; render();
   hello().then(function (res) { if (res && res.empty) { S.scr = 'setup'; S.f = {}; } render(); });
 }

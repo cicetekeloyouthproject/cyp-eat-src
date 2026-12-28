@@ -376,4 +376,8 @@ textarea.cyp-input{resize:none}
 /* beta 1.66: the lines of the other things of a donation */
 .giftline { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 .giftline:first-of-type { border-top: 0; padding-top: 0; }
+/* beta 1.70: the button of Google on a device with no link; its room is kept while Google draws it, so the page does not jump */
+.lkform { display: grid; gap: var(--space-3); }
+.lkform p { margin: 0; }
+.gsibtn { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
 </style>

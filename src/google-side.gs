@@ -141,6 +141,13 @@ function store_() {
     key: function () { return P.getProperty('key') || ''; },
     now: function () { return new Date().toISOString(); },
     load: function () { var id = P.getProperty('dbId'); return id ? JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8')) : null; },
+    /* beta 1.70: is this ID token of Google true, and whose is it? (eatOpen) */
+    googleCheck: function (tok) {
+      if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(tok) || tok.length > 4000) return null;
+      var r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(tok), { muteHttpExceptions: true });
+      if (r.getResponseCode() !== 200) return null;
+      var j = JSON.parse(r.getContentText()); return { email: j.email, aud: j.aud, exp: j.exp, hd: j.hd || '', verified: j.email_verified === true || j.email_verified === 'true' };
+    },
     readerOn: readerOn_,
     /* beta 1.49 (Mauro, 8/12: "usiamo la api di Claude con i crediti mensili"): a key that starts with sk-ant- is a Claude key, kept apart from
        the Gemini key; with both, Claude reads and Gemini reads when Claude is busy */
@@ -494,7 +501,7 @@ function doPost(e) {
     var req = JSON.parse(e.postData.contents);
     /* beta 1.64: moving to another Google account. The old script sends the phones to the new one; the new one waits until it is filled */
     var MP = props_(), mv = MP.getProperty('movedTo');
-    if (mv && req && req.key && req.key === MP.getProperty('key')) return reply_({ ok: false, error: 'moved', url: mv });
+    if (mv && req && (req.action === 'open' ? !req.key : req.key && req.key === MP.getProperty('key'))) return reply_({ ok: false, error: 'moved', url: mv });
     if (MP.getProperty('busy')) return reply_({ ok: false, error: 'busy' });
     /* one phone at a time, so two saves never overwrite each other */
     /* reading a photo takes several seconds and writes nothing in the database: it does not wait for the others */
@@ -506,7 +513,7 @@ function doPost(e) {
       lock = LockService.getScriptLock(); lock.waitLock(25000);
       return reply_(eatHandle(req, store_()));
     }
-    if (['hello', 'read', 'note_read', 'photo_put', 'gift_photo', 'inbox_list', 'inbox_read', 'inbox_done'].indexOf(req.action) < 0) { lock = LockService.getScriptLock(); lock.waitLock(25000); }
+    if (['hello', 'open', 'read', 'note_read', 'photo_put', 'gift_photo', 'inbox_list', 'inbox_read', 'inbox_done'].indexOf(req.action) < 0) { lock = LockService.getScriptLock(); lock.waitLock(25000); }
     return reply_(eatHandle(req, store_()));
   } catch (err) { return reply_({ ok: false, error: 'server', detail: String(err) }); }
   finally { if (lock) { try { lock.releaseLock(); } catch (x) {} } }

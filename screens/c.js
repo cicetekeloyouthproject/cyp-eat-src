@@ -20,15 +20,15 @@ function installBox() {
 }
 function installCard() { return btn('Put CYP EAT on this ' + deviceWord(), 'data-a="installOpen"', '', 'phone'); }
 var SCREENS = {};
-SCREENS.nolink = function () {
+/* the link pasted by hand: the page of a device with no link (SCREENS.nolink, open.js) */
+function linkForm() {
   var canPaste = navigator.clipboard && navigator.clipboard.readText;
-  return projectLogo() + title('Open the link you received') +
-    '<p>Tap the CYP EAT link in the message (WhatsApp, SMS, e-mail).</p>' +
+  return '<p>Tap the CYP EAT link in the message (WhatsApp, SMS, e-mail).</p>' +
     '<p>If CYP EAT is already on the home screen and opens this page, copy the link from the message and paste it here. Only once.</p>' +
-    (canPaste ? btn('Paste the link', 'data-a="linkClip"', 'primary block') : '') +
+    (canPaste ? btn('Paste the link', 'data-a="linkClip"', openGoogle() ? 'block' : 'primary block') : '') +
     card(field('The link', 'lk', '<input id="lk" class="cyp-input" type="url" autocomplete="off" autocapitalize="off" data-f="lk" value="' + esc(S.f.lk || '') + '">') +
-      (S.msg ? banner('danger', esc(S.msg), 'alert') : '') + btn('Open', 'data-a="linkOpen"', canPaste ? '' : 'primary block'));
-};
+      (S.msg ? banner('danger', esc(S.msg), 'alert') : '') + btn('Open', 'data-a="linkOpen"', canPaste || openGoogle() ? '' : 'primary block'));
+}
 SCREENS.setup = function () {
   function pf(id, lab) { return field(lab, id, '<input id="' + id + '" class="cyp-input" inputmode="numeric" type="password" maxlength="4" autocomplete="off" data-f="' + id + '" value="' + esc(S.f[id] || '') + '">'); }
   return title('The two PINs') +

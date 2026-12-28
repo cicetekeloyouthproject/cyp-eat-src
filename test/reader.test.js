@@ -93,4 +93,24 @@ assert.ok(calls[0].body.contents[0].parts[0].text.indexOf('28317 (Mealie meal)')
   delete props.claudeKey;
 }
 
+// 8. beta 1.70: the work account in the place of the link. Google is asked about the token; the call has no key and does not wait for the lock
+{
+  const g2 = Object.assign({}, g, { CacheService: {}, Logger: { log: () => {} } }), p2 = { key: 'THEKEY' }, asked = []; let answer = null;
+  g2.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => (k in p2 ? p2[k] : null) }) };
+  g2.UrlFetchApp = { fetch: (url) => { asked.push(url); return { getResponseCode: () => answer.code, getContentText: () => JSON.stringify(answer.json || {}) }; } };
+  g2.LockService = { getScriptLock: () => { throw new Error('no lock for this'); } };
+  vm.createContext(g2); vm.runInContext(code, g2); g2.reply_ = (x) => x;
+  const post = (o) => JSON.parse(JSON.stringify(g2.doPost({ postData: { contents: JSON.stringify(o) } }))), exp = String(Math.floor(Date.now() / 1000) + 600), T = 'aa.bb.cc';
+  const good = { email: 'Lewis@cicetekelo.org', aud: g2.EAT_CLIENT, exp, hd: 'cicetekelo.org', email_verified: 'true' }, tok = (x) => { answer = { code: 200, json: Object.assign({}, good, x) }; return post({ action: 'open', idToken: T }); };
+  assert.deepEqual(tok({}), { ok: true, key: 'THEKEY' }); assert.equal(asked[0], 'https://oauth2.googleapis.com/tokeninfo?id_token=aa.bb.cc');
+  assert.equal(tok({ aud: 'another.apps.googleusercontent.com' }).error, 'google'); assert.equal(tok({ exp: '1000' }).error, 'google'); assert.equal(tok({ email_verified: 'false' }).error, 'google');
+  assert.deepEqual(tok({ email: 'someone@gmail.com', hd: '' }), { ok: false, error: 'not_work', email: 'someone@gmail.com' });
+  assert.equal(tok({ hd: '' }).error, 'not_work'); assert.equal(tok({ email: 'a@cicetekelo.org.evil.com', hd: 'cicetekelo.org' }).error, 'not_work');
+  answer = { code: 400 }; assert.equal(post({ action: 'open', idToken: T }).error, 'google');
+  const n = asked.length; ['', 'x', 'a.b', 'a.b.c&x=1', 'a.' + 'b'.repeat(5000) + '.c'].forEach((x) => assert.equal(post({ action: 'open', idToken: x }).error, 'google')); assert.equal(asked.length, n);   // not a token: Google is not asked
+  assert.equal(post({ action: 'open' }).error, 'google'); assert.equal(post({ action: 'hello' }).error, 'key'); assert.equal(post({ action: 'open', key: 'wrong', idToken: T }).error, 'key');
+  p2.movedTo = 'https://script.google.com/macros/s/NEW/exec'; assert.deepEqual(post({ action: 'open', idToken: T }), { ok: false, error: 'moved', url: p2.movedTo }); assert.equal(post({ action: 'hello' }).error, 'key'); delete p2.movedTo;
+  p2.busy = '1'; assert.equal(post({ action: 'open', idToken: T }).error, 'busy'); delete p2.busy; delete p2.key; assert.equal(tok({}).error, 'open_off');
+}
+
 console.log('reader tests 1.26: all passed');

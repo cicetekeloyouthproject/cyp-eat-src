@@ -319,7 +319,7 @@ SCREENS.settings = function () {
     places: function () { return placesCard(db); },
     pins: function () {
       return card(h3('PINs') + btn('Change the data entry PIN', 'data-a="pinChange" data-w="entry"') + btn('Change the overview PIN', 'data-a="pinChange" data-w="admin"') + btn(db.settings && db.settings.delivery ? 'Change the deliveries PIN' : 'Set the deliveries PIN', 'data-a="pinChange" data-w="delivery"') + small('Deliveries: the person who brings the food takes a photo of each delivery note.')) +
-        card(h3('Link to the app') + btn('Copy the link', 'data-a="copyLink"') + small('Everyone gets the same link, and the PIN decides whether it opens data entry, deliveries or the overview. Send the link and the PIN in two separate messages.'));
+        card(h3('Link to the app') + btn('Copy the link', 'data-a="copyLink"') + small('Who has a cicetekelo.org account needs no link: they open eat.cicetekelo.org and sign in with Google, then write the PIN. Send the link only to the others. The PIN decides whether it opens data entry, deliveries or the overview. Send the link and the PIN in two separate messages.'));
     },
     reader: function () {
       /* beta 1.47: what the reader is told besides the photo: the last notes of each place and the corrections of the office */

@@ -7,6 +7,8 @@ let mem = null, down = false, slow = 0, nowOverride = null, readerKey = '', read
 const store = { key: () => 'testkey', now: () => nowOverride || new Date().toISOString(), load: () => mem && JSON.parse(JSON.stringify(mem)), save: (d) => { mem = JSON.parse(JSON.stringify(d)); },
   /* a fake photo reader: answers as if the photo were note 28301, 12 bags of mealie meal for Holy Family */
   backupInfo: () => ({ on: true, last: '2026-11-19T00:01:00Z' }),
+  /* beta 1.70: a fake Google. The token is fake:<address>:<client>, with the domain of the address when it is a work account */
+  googleCheck: (t) => { const x = String(t).split(':'); return x[0] === 'fake' ? { email: x[1], aud: x[2] || C.EAT_CLIENT, exp: Date.now() / 1000 + 3600 + (nowOverride ? (Date.parse(nowOverride) - Date.now()) / 1000 : 0), hd: /@cicetekelo\.org$/.test(x[1]) ? 'cicetekelo.org' : '', verified: true } : null; },
   readerOn: () => !!readerKey, setReaderKey: (v) => { readerKey = v; },
   /* a fake reader of the comment of the day: what a reader would find in "18 kg of pork in 84 pieces; 56 planned for sapa but 54 portions" */
   readText: (text) => ({ ok: true, json: { facts: [{ field: 'food', item: 'prk', value: 18, quote: '18 kg of pork' }, { field: 'dinner', value: 54, quote: '54 portions' }, { field: 'food', item: 'zzz', value: 3 }, { field: 'cooked', value: 'x' }], summary: 'The dinner had 2 portions less than planned.' } }),
@@ -47,7 +49,7 @@ http.createServer((req, res) => {
     let body = ''; req.on('data', (c) => body += c); req.on('end', () => {
       if (down) { req.socket.destroy(); return; }
       hits++;
-      const rq = JSON.parse(body), out = movedTo && rq.key === 'testkey' ? { ok: false, error: 'moved', url: movedTo } : busy ? { ok: false, error: 'busy' } : C.eatHandle(rq, store), wait = Math.max(slow, rq.action === 'read' && rq.kind !== 'plan' ? readerDelay : 0);
+      const rq = JSON.parse(body), out = movedTo && (rq.key === 'testkey' || rq.action === 'open') ? { ok: false, error: 'moved', url: movedTo } : busy ? { ok: false, error: 'busy' } : C.eatHandle(rq, store), wait = Math.max(slow, rq.action === 'read' && rq.kind !== 'plan' ? readerDelay : 0);
       setTimeout(() => { res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify(out)); }, wait);
     }); return;
   }
