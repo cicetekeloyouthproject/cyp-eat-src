@@ -113,4 +113,24 @@ assert.ok(calls[0].body.contents[0].parts[0].text.indexOf('28317 (Mealie meal)')
   p2.busy = '1'; assert.equal(post({ action: 'open', idToken: T }).error, 'busy'); delete p2.busy; delete p2.key; assert.equal(tok({}).error, 'open_off');
 }
 
-console.log('reader tests 1.26: all passed');
+// 9. beta 1.71: the photo read twice at the same time, only for the app that asks for it; the second busy, both busy, a Claude key
+{
+  const nt = (q) => ok({ notes: [{ readable: true, note_number: '29755', date: '2026-12-25', place: 'Minsundu', items: [{ written: q, item: 'egg', quantity: Number(q) }] }] }); let all = [], sent = [];
+  g.UrlFetchApp.fetchAll = (rq) => { sent = rq; return rq.map((_, i) => ({ getResponseCode: () => all[i].code, getContentText: () => all[i].text })); };
+  all = [nt('5'), nt('02')]; calls.length = 0; answers = []; let t = JSON.parse(JSON.stringify(g.readTwo_('QUJD', db, '', '', '2026-12-28T12:00:00Z')));
+  assert.ok(t.ok && t.twice, JSON.stringify(t)); assert.deepEqual(t.notes[0].doubt, { egg: [5, 2] }); assert.deepEqual(t.notes[0].q, {}); assert.equal(calls.length, 0);
+  const b1 = JSON.parse(sent[0].payload), b2 = JSON.parse(sent[1].payload); assert.equal(sent.length, 2); assert.ok(sent.every((x) => x.method === 'post' && x.muteHttpExceptions && x.headers['x-goog-api-key'] === 'TESTKEY' && !/TESTKEY/.test(x.url + x.payload)));
+  assert.equal(b1.generationConfig.thinkingConfig, undefined); assert.equal(b2.generationConfig.thinkingConfig.thinkingLevel, 'high'); assert.ok(!/looks like an R/.test(b1.contents[0].parts[0].text) && /looks like an R or a Z/.test(b2.contents[0].parts[0].text));
+  all = [nt('5'), { code: 503, text: 'busy' }]; t = JSON.parse(JSON.stringify(g.readTwo_('QUJD', db))); assert.ok(t.ok && !t.twice && t.notes[0].q.egg === 5 && !t.notes[0].doubt);
+  all = [{ code: 503, text: 'busy' }, nt('02')]; t = JSON.parse(JSON.stringify(g.readTwo_('QUJD', db))); assert.ok(t.ok && !t.twice && t.notes[0].q.egg === 2);
+  all = [{ code: 503, text: 'busy' }, { code: 429, text: 'busy' }]; answers = [{ code: 503, text: 'busy' }, nt('4')]; t = JSON.parse(JSON.stringify(g.readTwo_('QUJD', db))); assert.ok(t.ok && t.notes[0].q.egg === 4 && calls.length === 2);   // the second model, as before
+  all = [{ code: 503, text: 'busy' }, { code: 503, text: 'busy' }]; answers = [{ code: 503, text: 'b' }, { code: 503, text: 'b' }]; assert.equal(g.readTwo_('QUJD', db).error, 'reader_busy');
+  g.UrlFetchApp.fetchAll = () => { throw new Error('address not available'); }; answers = [nt('3')]; t = g.readTwo_('QUJD', db); assert.ok(t.ok && t.notes[0].q.egg === 3);
+  /* an app before 1.71 (no twice) gets one reading, with no doubt */
+  let n2 = 0; g.UrlFetchApp.fetchAll = (rq) => { n2++; return rq.map((_, i) => ({ getResponseCode: () => 200, getContentText: () => nt(i ? '02' : '5').text })); };
+  g.Utilities.newBlob = () => ({}); g.Utilities.base64Decode = () => []; g.photoFolder_ = () => ({ createFile: () => ({ getId: () => 'PHOTO1' }) });
+  answers = [nt('5')]; t = g.readNote_('QUJD', db, '', '', false); assert.ok(t.ok && t.reads[0].q.egg === 5 && !t.reads[0].doubt && n2 === 0);
+  t = g.readNote_('QUJD', db, '', '', true); assert.ok(t.ok && t.reads[0].doubt.egg[1] === 2 && n2 === 1);
+}
+
+console.log('reader tests 1.71: all passed');

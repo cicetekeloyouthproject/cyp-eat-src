@@ -1041,3 +1041,27 @@ console.log('core tests 1.60: all passed');
   assert.equal(C.eatGifts(db, '', '', 'LUI').length, 1);
   console.log('core tests 1.66: all passed');
 })();
+
+/* beta 1.71 (comment of 28/12, note 29755: 02 read as 5): two readings of one photo */
+(function () {
+  var J = function (x) { return JSON.parse(JSON.stringify(x)); }, n = function (no, q, x) { return Object.assign({ clear: true, no: no, date: '', centre: 'MIN', q: q }, x || {}); };
+  var m = J(C.eatReadMerge([n('29755', { egg: 5 })], [n('29755', { egg: 2 })]));
+  assert.deepEqual(m, [{ clear: true, no: '29755', date: '', centre: 'MIN', q: {}, q1: { egg: 5 }, doubt: { egg: [5, 2] } }]);
+  /* what the two readings agree on stays; a food only one of them saw is a doubt with 0 */
+  m = J(C.eatReadMerge([n('1', { egg: 5, chk: 4 })], [n('1', { egg: 5, chk: 4, prk: 30 })]))[0]; assert.deepEqual(m.q, { egg: 5, chk: 4 }); assert.deepEqual(m.doubt, { prk: [0, 30] });
+  m = J(C.eatReadMerge([n('1', { egg: 5 })], [n('1', { egg: 5 })]))[0]; assert.ok(!m.doubt && !m.q1 && m.q.egg === 5);
+  /* the second reading missing, or the first empty */
+  assert.deepEqual(J(C.eatReadMerge([n('1', { egg: 5 })], [])), [n('1', { egg: 5 })]); assert.deepEqual(J(C.eatReadMerge([], [n('1', { egg: 5 })])), [n('1', { egg: 5 })]);
+  assert.deepEqual(J(C.eatReadMerge([n('', {}, { centre: '' })], [])), [n('', {}, { centre: '' })]);
+  /* what the first left empty comes from the second; a number read two ways is a doubt on the number */
+  m = J(C.eatReadMerge([n('', { egg: 2 }, { centre: '' })], [n('29755', { egg: 2 }, { date: '2026-12-25' })]))[0]; assert.equal(m.no, '29755'); assert.equal(m.date, '2026-12-25'); assert.equal(m.centre, 'MIN'); assert.ok(!m.noDoubt && !m.doubt);
+  m = J(C.eatReadMerge([n('29738', { prk: 30 })], [n('29728', { prk: 30 })]))[0]; assert.deepEqual(m.noDoubt, ['29738', '29728']); assert.equal(m.no, '29738');
+  /* two notes in the photo, in another order: each with its own; a third seen only by the second is not added when the first has numbers */
+  m = J(C.eatReadMerge([n('29740', { egg: 4 }, { centre: 'LUI' }), n('29739', { egg: 7 })], [n('29739', { egg: 1 }), n('29740', { egg: 4 }, { centre: 'LUI' }), n('29741', { egg: 9 })]));
+  assert.equal(m.length, 2); assert.ok(!m[0].doubt); assert.deepEqual(m[1].doubt, { egg: [7, 1] });
+  /* the number of the second is another note of the first: never paired with it */
+  m = J(C.eatReadMerge([n('29740', { egg: 4 }), n('29739', { egg: 7 })], [n('29739', { egg: 7 })])); assert.ok(!m[0].doubt && !m[0].noDoubt && !m[1].doubt);
+  /* the first saw only the note at the edge */
+  m = J(C.eatReadMerge([n('', { egg: 2 }, { centre: 'LUI' })], [n('29756', { egg: 7 }), n('', { egg: 2 }, { centre: 'LUI' })])); assert.deepEqual(m.map(function (x) { return x.no; }), ['', '29756']); assert.ok(!m[0].doubt);
+  console.log('core tests 1.71: all passed');
+})();

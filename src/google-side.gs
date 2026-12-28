@@ -153,7 +153,7 @@ function store_() {
        the Gemini key; with both, Claude reads and Gemini reads when Claude is busy */
     setReaderKey: function (v) { var k = /^sk-ant-/.test(v) ? 'claudeKey' : 'geminiKey'; if (v) props_().setProperty(k, v); else props_().deleteProperty('geminiKey'); },
     readerWho: function () { return props_().getProperty('claudeKey') ? 'Claude' + (props_().getProperty('geminiKey') ? ' (Gemini when Claude is busy)' : '') : (props_().getProperty('geminiKey') ? 'Gemini' : ''); },
-    read: readNote_,
+    read: function (img, db, twice) { return readNote_(img, db, '', '', twice); },
     readPlan: readPlan_,
     /* beta 1.45: the comment of the day, read by the fast reader (text only) */
     readText: function (text) { return gemini_(text, null, READ_FAST); },
@@ -243,14 +243,35 @@ function bookletFood_(n, db, before, skip) {
   n.q = q; n.remark = eatText((n.remark ? n.remark + ' · ' : '') + 'Read as ' + (was ? was.name : ids[0]) + '; this booklet carries only ' + it.name + ': check the food.', 200);
   return n;
 }
-function readCall_(img, db, cfg, before, skip, shot) {
+function readText_(db, cfg, before, skip, shot) {
   var text = readerPrompt_(db, shot || before || new Date().toISOString()) + ' ' + eatReaderKnow(db), bks = cfg.prior ? booklets_(db, before, skip) : [];
   if (bks.length) text += ' The booklets in use, each with the last note number saved and the food its notes carry: ' + bks.join('; ') + '. A new note usually has a number a little after one of these and carries the same food as the other notes of its booklet. Read each digit and each item carefully; where the writing is not clear, take the number and the food of its booklet.';
+  return text;
+}
+function readNotes_(json, db, before, skip) { return (json.notes || (json.note_number !== undefined ? [json] : [])).map(function (n) { return bookletFood_(readOne_(n, db), db, before, skip); }); }
+function readCall_(img, db, cfg, before, skip, shot) {
   /* beta 1.47: the photos read wrong before come with the right answer, as examples (the same hand, the same booklets) */
   var ex = cfg.prior ? readerExamples_(db, skip, before) : [];
-  var r = gemini_(text, img, cfg, ex); if (!r.ok) return r;
-  var notes = (r.json.notes || (r.json.note_number !== undefined ? [r.json] : [])).map(function (n) { return bookletFood_(readOne_(n, db), db, before, skip); });
-  return { ok: true, notes: notes, model: r.model, ms: r.ms };
+  var r = gemini_(readText_(db, cfg, before, skip, shot), img, cfg, ex); if (!r.ok) return r;
+  return { ok: true, notes: readNotes_(r.json, db, before, skip), model: r.model, ms: r.ms };
+}
+/* beta 1.71 (comment of Mauro, 28/12: 02 trays read as 5): on 18 saved notes every way of asking read 14 quantities right, but not the same 14.
+   So the photo is read twice at the same time: as before, and with the shape of the digits of this clerk explained and more time to think
+   (READ_HAND, READ_SECOND). eatReadMerge (core.js) leaves empty the quantities the two readings do not agree on, for the person to write.
+   When the second reading does not come (busy), the first is used alone, as before. Two calls a photo of the 500 free ones of the day. */
+var READ_SECOND = { name: 'second', models: ['gemini-flash-lite-latest'], high: false, prior: true, think: 'high' };
+var READ_HAND = ' The clerk writes in capital letters and some digits look like letters: the 2 looks like an R or a Z (0R is 02, two), the 4 looks like an A (0A is 04, four; 3AKG is 34 kg), the 7 looks like a T or an F (0T is 07, seven), the 5 has a flat line on top. ' +
+  'The date on the same note shows the same hand: use its digits (the day, 12 for December, the year) to recognise the digits of the quantity. Pork, beans and fish usually have two digits before KG: read both. ' +
+  'A note cut at the edge of the photo, or with no red number in sight, has "readable" false; never give its quantity to the note beside it.';
+function readTwo_(img, db, before, skip, shot) {
+  var cfg = readCfg_(), key = props_().getProperty('geminiKey'), t0 = Date.now();
+  if (props_().getProperty('claudeKey') || !key || !UrlFetchApp.fetchAll) return readCall_(img, db, cfg, before, skip, shot);
+  var ex = readerExamples_(db, skip, before), text = readText_(db, cfg, before, skip, shot), rs;
+  try { rs = UrlFetchApp.fetchAll([gemReq_(cfg.models[0], key, text, img, cfg, ex), gemReq_(READ_SECOND.models[0], key, text + READ_HAND, img, READ_SECOND, ex)]); } catch (e) { return readCall_(img, db, cfg, before, skip, shot); }
+  var js = rs.map(function (x) { return x.getResponseCode() === 200 ? gemJson_(x) : null; });
+  if (!js[0] && !js[1]) return readCall_(img, db, cfg, before, skip, shot);
+  var ns = js.map(function (x) { return x ? readNotes_(x, db, before, skip) : null; });
+  return { ok: true, notes: ns[0] && ns[1] ? eatReadMerge(ns[0], ns[1]) : ns[0] || ns[1], model: cfg.models[0], ms: Date.now() - t0, twice: !!(ns[0] && ns[1]) };
 }
 /* beta 1.23 (review 1/12): one call to Gemini for the two readers (delivery notes, menu of the week): the models in turn, the JSON answer.
    404: the model name is gone (or not open to this key); 500/503: the model is busy ("high demand", 24/11); 400 on the high resolution
@@ -271,20 +292,29 @@ function gemini_(text, img, cfg, ex) {
   /* beta 1.49: with a Claude key, Claude reads first; when it is busy or fails, Gemini (if it has a key) */
   if (props_().getProperty('claudeKey')) { var rc = claude_(text, img, ex); if (rc.ok || rc.error === 'reader_key' || !props_().getProperty('geminiKey')) return rc; }
   var key = props_().getProperty('geminiKey'); if (!key) return { ok: false, error: 'no_reader' };
-  var gc = { responseMimeType: 'application/json' }; if (cfg.high) gc.mediaResolution = 'MEDIA_RESOLUTION_HIGH';
-  var body = { contents: [{ parts: img ? [{ text: text }].concat(ex || []).concat([{ inline_data: { mime_type: 'image/jpeg', data: img } }]) : [{ text: text }] }], generationConfig: gc }, last = '', busy = false, t0 = Date.now();
+  var last = '', busy = false, t0 = Date.now();
   for (var i = 0; i < cfg.models.length; i++) {
-    var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + cfg.models[i] + ':generateContent', { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: JSON.stringify(body), muteHttpExceptions: true });
-    var code = res.getResponseCode(); last = cfg.models[i] + ' ' + code + ' ' + res.getContentText().slice(0, 160);
+    var rq = gemReq_(cfg.models[i], key, text, img, cfg, ex), url = rq.url; delete rq.url;
+    var res = UrlFetchApp.fetch(url, rq), code = res.getResponseCode(); last = cfg.models[i] + ' ' + code + ' ' + res.getContentText().slice(0, 160);
     if (code === 500 || code === 503) { busy = true; continue; }
     if (code === 404 || (code === 400 && i < cfg.models.length - 1 && !/API key/i.test(last))) continue;
     if (code !== 200) return { ok: false, error: code === 400 || code === 403 ? 'reader_key' : (code === 429 ? 'reader_busy' : 'reader'), detail: last };
-    var out = JSON.parse(res.getContentText()), parts = (((out.candidates || [])[0] || {}).content || {}).parts || [], tx = '';
-    for (var j = 0; j < parts.length; j++) if (parts[j].text && !parts[j].thought) tx += parts[j].text;
-    try { return { ok: true, json: JSON.parse(tx.replace(/^\s*```(?:json)?/, '').replace(/```\s*$/, '')), model: cfg.models[i], ms: Date.now() - t0 }; }
-    catch (e) { return { ok: false, error: 'reader', detail: 'not json' }; }
+    var js = gemJson_(res); if (!js) return { ok: false, error: 'reader', detail: 'not json' };
+    return { ok: true, json: js, model: cfg.models[i], ms: Date.now() - t0 };
   }
   return { ok: false, error: busy ? 'reader_busy' : 'reader', detail: last };
+}
+function gemReq_(model, key, text, img, cfg, ex) {
+  var gc = { responseMimeType: 'application/json' }; if (cfg.high) gc.mediaResolution = 'MEDIA_RESOLUTION_HIGH'; if (cfg.think) gc.thinkingConfig = { thinkingLevel: cfg.think };
+  var body = { contents: [{ parts: img ? [{ text: text }].concat(ex || []).concat([{ inline_data: { mime_type: 'image/jpeg', data: img } }]) : [{ text: text }] }], generationConfig: gc };
+  return { url: 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: JSON.stringify(body), muteHttpExceptions: true };
+}
+function gemJson_(res) {
+  try {
+    var out = JSON.parse(res.getContentText()), parts = (((out.candidates || [])[0] || {}).content || {}).parts || [], tx = '';
+    for (var j = 0; j < parts.length; j++) if (parts[j].text && !parts[j].thought) tx += parts[j].text;
+    return JSON.parse(tx.replace(/^\s*```(?:json)?/, '').replace(/```\s*$/, ''));
+  } catch (e) { return null; }
 }
 /* beta 1.49: the same reading with Claude (Messages API). The Gemini parts of the examples ({ text } and { inline_data }) become Claude blocks.
    Model: script property claudeModel, else Claude Haiku 5.5 (quick and cheap, paid with the monthly API credits of the Max plan). */
@@ -303,11 +333,12 @@ function claude_(text, img, ex) {
   try { return { ok: true, json: JSON.parse(m), model: model, ms: Date.now() - t0 }; } catch (e) { return { ok: false, error: 'reader', detail: 'not json: ' + tx.slice(0, 120) }; }
 }
 /* have: the id of the photo when it is already on Drive (a photo to check): it is not saved again */
-function readNote_(img, db, have, shot) {
+/* beta 1.71: twice is asked by the app that shows what is not clear (beta 1.71 and after); an older one gets one reading, as before */
+function readNote_(img, db, have, shot, twice) {
   if (!readerOn_()) return { ok: false, error: 'no_reader' };
   var name = 'delivery-' + Utilities.formatDate(new Date(), 'Africa/Lusaka', 'yyyy-MM-dd_HHmmss') + '.jpg';
   var file = have ? { getId: function () { return have; } } : photoFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(img), 'image/jpeg', name));
-  var r = readCall_(img, db, readCfg_(), undefined, undefined, shot);
+  var r = twice ? readTwo_(img, db, undefined, undefined, shot) : readCall_(img, db, readCfg_(), undefined, undefined, shot);
   if (!r.ok) return { ok: false, error: r.error, detail: r.detail, photo: file.getId() };
   return { ok: true, photo: file.getId(), reads: r.notes, read: r.notes[0] || { clear: false, no: '', date: '', centre: '', q: {} }, model: r.model };
 }
@@ -315,6 +346,8 @@ function readNote_(img, db, have, shot) {
    office saved. The log gives, for each note, whether the number, the place and every quantity were read right, and the time. */
 function readerTestFast() { readerTest_(READ_FAST); }
 function readerTestGood() { readerTest_(READ_GOOD); }
+/* beta 1.71: the reading as the app gets it now (two readings). "to write" are the quantities left empty for the person */
+function readerTestTwo() { readerTest_({ name: 'two', models: READ_FAST.models, two: true }); }
 /* beta 1.45: run from the editor to see what the reader finds in the last comments of the day; writes nothing */
 function noteReadTest() {
   var db = store_().load(), list = db.entries.filter(function (e) { return e.type === 'dnote' && !e.del && e.data && e.data.t; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; }).slice(0, 6);
@@ -332,16 +365,17 @@ function readerTest_(cfg) {
   for (var i = 0; i < list.length; i++) {
     if (Date.now() - t0 > 290000) { Logger.log('Stopped: 5 minutes.'); break; }
     var e = list[i], img; try { img = Utilities.base64Encode(DriveApp.getFileById(e.data.photo).getBlob().getBytes()); } catch (x) { Logger.log(e.data.no + ': photo not found'); continue; }
-    var r = readCall_(img, db, cfg, e.at, e.data.no); tot.n++;
+    var r = cfg.two ? readTwo_(img, db, e.at, e.data.no) : readCall_(img, db, cfg, e.at, e.data.no); tot.n++;
     if (!r.ok) { tot.fail++; Logger.log(e.data.no + ': ' + r.error + ' ' + (r.detail || '')); continue; }
     tot.ms += r.ms;
     var best = r.notes.filter(function (n) { return n.no === e.data.no; })[0] || r.notes.filter(function (n) { return n.centre === e.centre; })[0] || r.notes[0] || { no: '', centre: '', q: {} };
     var ids = {}, k, ok = 0, all = 0; for (k in e.data.q) ids[k] = 1; for (k in best.q) ids[k] = 1;
+    for (k in (best.doubt || {})) ids[k] = 1;
     for (k in ids) { all++; if (Number(best.q[k] || 0) === Number(e.data.q[k] || 0)) ok++; }
     var gN = best.no === e.data.no, gP = best.centre === e.centre, gI = ok === all;
     tot.no += gN ? 1 : 0; tot.place += gP ? 1 : 0; tot.items += gI ? 1 : 0; tot.all += gN && gP && gI ? 1 : 0;
     Logger.log(e.data.no + ' ' + e.centre + ': number ' + (gN ? 'right' : 'read ' + best.no) + ', place ' + (gP ? 'right' : 'read ' + (best.centre || best.placeText)) +
-      ', quantities ' + ok + '/' + all + (gI ? '' : ' (saved ' + JSON.stringify(e.data.q) + ', read ' + JSON.stringify(best.q) + ')') + ' · ' + r.model + ' ' + Math.round(r.ms / 1000) + ' s');
+      ', quantities ' + ok + '/' + all + (gI ? '' : ' (saved ' + JSON.stringify(e.data.q) + ', read ' + JSON.stringify(best.q) + (best.doubt ? ', to write ' + JSON.stringify(best.doubt) : '') + ')') + ' · ' + r.model + ' ' + Math.round(r.ms / 1000) + ' s');
   }
   Logger.log('Total ' + cfg.name + ': ' + tot.n + ' read, ' + tot.fail + ' failed. Number right ' + tot.no + ', place right ' + tot.place + ', all quantities right ' + tot.items + ', the whole note right ' + tot.all + '. Average ' + Math.round(tot.ms / Math.max(1, tot.n - tot.fail) / 1000) + ' s.');
 }
@@ -380,13 +414,13 @@ var inbox_ = {
   },
   /* beta 1.48 (Mauro, 7/12: "why it takes so long to open a photo"): part 'image' gives the photo at once, with a reading already kept;
      part 'reads' reads it (when not read yet) and gives only the reading; no part: both, as before */
-  read: function (id, db, part) {
+  read: function (id, db, part, twice) {
     var f = inboxFile_(id); if (!f) return { ok: false, error: 'nofile' };
     var m = inboxMeta_(f), why = '';
     if (part === 'image') return { ok: true, photo: id, image: Utilities.base64Encode(f.getBlob().getBytes()), at: m.at || '', reads: m.reads || [], read: !!m.reads };
     var img = Utilities.base64Encode(f.getBlob().getBytes());
     if (!m.reads) {
-      var r = readerOn_() ? readNote_(img, db, id, m.at || f.getDateCreated().toISOString()) : { ok: false, error: 'no_reader' };
+      var r = readerOn_() ? readNote_(img, db, id, m.at || f.getDateCreated().toISOString(), twice) : { ok: false, error: 'no_reader' };
       if (r.ok) { m.reads = r.reads || []; m.fast = r.model; try { f.setDescription(JSON.stringify(m)); } catch (e) {} } else why = r.error || 'reader';
     }
     return part === 'reads' ? { ok: true, photo: id, at: m.at || '', reads: m.reads || [], why: why, read: !!m.reads } : { ok: true, photo: id, image: img, at: m.at || '', reads: m.reads || [], why: why };

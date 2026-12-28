@@ -692,7 +692,7 @@ function inboxList() {
    "Reading the photo…" and can be written meanwhile). While one photo is checked, the next is read on Google and its picture kept here,
    so Next opens it at once. An older script answers both at once, as before. */
 S.inboxImg = {};
-function inboxGet(photo, part, ms) { return post({ action: 'inbox_read', mode: S.sess.mode, cred: S.sess.cred, photo: photo, part: part }, ms); }
+function inboxGet(photo, part, ms) { return post({ action: 'inbox_read', mode: S.sess.mode, cred: S.sess.cred, photo: photo, part: part, twice: 1 }, ms); }
 function inboxPrefetch() {
   var L = inboxLeft(), i = inboxAt(), nx = L.length > 1 && i >= 0 ? L[(i + 1) % L.length] : null; if (!nx || S.inboxImg[nx.photo]) return;
   var keep = {}; keep[nx.photo] = { pending: true }; if (S.rd && S.rd.inbox && S.inboxImg[S.rd.inbox]) keep[S.rd.inbox] = S.inboxImg[S.rd.inbox]; S.inboxImg = keep;
@@ -716,7 +716,7 @@ function inboxOpen(it) {
     S.dv = { step: 'start' }; S.dvBack = null; S.notePre = null; S.noteNo = ''; go('note'); S.f.rdId = rd.id; S.f.photo = rd.photo;
     if (rd.at) S.f.date = eatToday(rd.at);
     var done = function (r) {
-      var rk = rdKeep(r && r.ok ? r.reads : []); rd.reads = rk.reads; rd.cut = rk.cut; rd.state = rd.reads.length ? 'read' : 'failed';
+      var rk = rdKeep(r && r.ok ? r.reads : []); rd.reads = rk.reads; rd.cut = rk.cut; rd.side = rk.side; rd.state = rd.reads.length ? 'read' : 'failed';
       rd.why = rd.reads.length ? '' : (RDWHY[r && r.why] || (r && r.why ? 'the photo reader gave an error' : (r && r.ok ? 'the photo is not clear' : 'no answer from the photo reader')));
       rdApply(rd); if (S.rd === rd && !S.modal) { S.keepScroll = true; render(); }
     };
@@ -777,7 +777,14 @@ var BEM = {
   'The date cannot be after today.': 'Moneni ubushiku: bufwile ukuba lelo nangu kale.',
   'Choose who the note is for.': 'Saleni incende.',
   'Write at least one quantity.': 'Lembeni ubwingi bwa cakulya cimo.',
-  'Press Save again to replace it.': 'Tinikeni Sungeni nakabili.',
+  'Saved': 'Iyasungwa kale',
+  'On this photo': 'Pa cikope ici',
+  'On this page': 'Pe bula ili',
+  'Keep the saved note': 'Shileni note iyasungwa kale',
+  'Open the saved note': 'Isuleni note iyasungwa kale',
+  'Correct the number': 'Lungikeni inambala',
+  'Replace the saved note': 'Pyanikeni note iyasungwa kale',
+  'Save and replace note ': 'Sungeni no kupyanika note ',
   ' is already saved': ' yalisungwa kale'
 };
 var BEMFOOD = { mm: 'Ubunga', chk: 'Inkoko', egg: 'Amani', fsh: 'Isabi', bea: 'Cilemba', prk: 'Inama ya nkumba', sau: 'Soseji', brd: 'Umukate' };
@@ -807,11 +814,11 @@ A.photo = function (el) {
 function rdRead(rd) {
   if (rd.state === 'offline') return;
   clearInterval(S.rdTick); S.rdTick = setInterval(function () { var el = document.getElementById('rdsec'); if (el && S.rd === rd && rd.state === 'reading') el.textContent = Math.round((Date.now() - rd.t0) / 1000); else if (rd.state !== 'reading') clearInterval(S.rdTick); }, 1000);
-  post({ action: 'read', mode: S.sess.mode, cred: S.sess.cred, image: rd.data }, 90000).then(function (res) {
+  post({ action: 'read', mode: S.sess.mode, cred: S.sess.cred, image: rd.data, twice: 1 }, 90000).then(function (res) {
     if (res && res.error === 'pin') return signOut('The deliveries PIN has changed, so sign in again.');
     if (res && res.photo) rd.photo = res.photo;
     var all = res && res.ok ? (res.reads || [res.read || {}]) : [];
-    var rk = rdKeep(all); rd.reads = rk.reads; rd.cut = rk.cut;
+    var rk = rdKeep(all); rd.reads = rk.reads; rd.cut = rk.cut; rd.side = rk.side;
     rd.state = rd.reads.length ? 'read' : 'failed';
     rd.why = res && !res.ok ? ({ no_reader: 'the photo reader is not set up', reader_busy: 'the photo reader is busy', reader_key: 'the key of the photo reader is wrong' }[res.error] || 'the photo reader gave an error') : (rd.reads.length ? '' : 'the photo is not clear');
     rdApply(rd);
@@ -819,11 +826,15 @@ function rdRead(rd) {
 }
 /* beta 1.48 (Mauro, 7/12: "le quantità erano chiarissime ma l'app ne portava zero", note 29723): the booklet open shows the next note cut at
    the edge (29724, no place, no quantities), read first. When a note of the photo has quantities, the notes without any are left out and named */
+/* beta 1.71 (note 29756, 28/12): the note beside, cut at the edge, has no red number in sight; its 2 trays were put on the form of the note in
+   the middle, and on 14/12 one was saved a second time under a guessed number. With a numbered note in the photo, a note without number is left out */
 function rdKeep(list) {
-  var hasQ = function (r) { for (var k in (r.q || {})) if (r.q[k] > 0) return true; return false; };
-  var all = (list || []).filter(function (r) { return r && (r.no || r.centre || hasQ(r)); }), full = all.filter(hasQ);
-  if (!full.length) return { reads: all, cut: [] };
-  return { reads: full, cut: all.filter(function (r) { return !hasQ(r) && r.no; }).map(function (r) { return String(r.no); }) };
+  var hasQ = function (r) { for (var k in (r.q || {})) if (r.q[k] > 0) return true; for (var d in (r.doubt || {})) return true; return false; };
+  var all = (list || []).filter(function (r) { return r && (r.no || r.centre || hasQ(r)); }), num = all.filter(function (r) { return r.no; }), side = num.length ? all.length - num.length : 0;
+  if (num.length) all = num;
+  var full = all.filter(hasQ);
+  if (!full.length) return { reads: all, cut: [], side: side };
+  return { reads: full, cut: all.filter(function (r) { return !hasQ(r) && r.no; }).map(function (r) { return String(r.no); }), side: side };
 }
 function rdApply(rd) {
   /* the note was saved before the reading came back: the photo is added to it */
@@ -831,11 +842,12 @@ function rdApply(rd) {
   var f = S.f;
   if (S.scr === 'note' && f && f.rdId === rd.id) { if (rd.photo) f.photo = rd.photo; if (rd.reads && rd.reads[rd.i]) rdFill(f, rd.reads[rd.i]);
     /* the form is redrawn at once, also while someone types in it: what was typed is in S.f, and the box keeps the focus */
-    var ae = document.activeElement, aid = ae && ae.id && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT') ? ae.id : ''; S.keepScroll = true; if (!S.modal) render(); if (aid) { var ne = document.getElementById(aid); if (ne) { try { ne.focus({ preventScroll: true }); } catch (x) {} } } }
+    var ae = document.activeElement, aid = ae && ae.id && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT') ? ae.id : ''; S.keepScroll = true; if (!S.modal) render(); else { S.waiting = true; drawModal(); } if (aid) { var ne = document.getElementById(aid); if (ne) { try { ne.focus({ preventScroll: true }); } catch (x) {} } }
+    if (rd.reads && rd.reads[rd.i] && !S.modal) noteTwinOpen(); }
 }
 /* what the photo says goes only where the form is still empty: what the person wrote stays */
 function rdFill(f, r) {
-  f.read = { no: r.no || '', date: r.date || '', centre: r.centre || '', q: r.q || {} };   /* beta 1.47: kept with the note, to teach the reader */
+  f.read = { no: r.no || '', date: r.date || '', centre: r.centre || '', q: r.q1 || r.q || {} }; f.noDoubt = r.noDoubt || null;   /* beta 1.47: kept with the note, to teach the reader */
   var db = view(), shot = S.rd && S.rd.at ? eatToday(S.rd.at) : todayStr();
   if (!f.no && r.no) f.no = String(r.no);
   /* beta 1.47: a red number not read: the next number of the booklet used last, to check */
@@ -846,18 +858,30 @@ function rdFill(f, r) {
   if ((!f.centre || (f.centreDef && f.centre === f.centreDef)) && r.centre) { f.centre = r.centre; f.centreDef = ''; }
   var anyq = false; for (var k in (f.q || {})) if (eatNum(f.q[k]) != null) anyq = true;
   if (!anyq && r.q) f.q = JSON.parse(JSON.stringify(r.q));
+  f.doubt = anyq ? null : r.doubt || null;   /* who wrote the quantities already is not asked again */
   if (!(f.parts || []).length && r.parts) f.parts = JSON.parse(JSON.stringify(r.parts));
   /* beta 1.47: a note for two places ("Misundu and Luigi canteen") without the part of each: the part of the second, estimated from the
      last notes of the two places; a part read without its quantity: estimated the same way */
   var two = eatPlacesIn(db, r.placeText || '');
   if (!(f.parts || []).length && two.length >= 2) {
     if (!f.centre || f.centre === two[1]) f.centre = two[0];
-    f.parts = []; for (var id in (f.q || {})) { var g = eatPartGuess(db, f.centre, two[1], id, f.q[id]); if (g) { var pq = {}; pq[id] = g.n; f.parts.push({ to: two[1], name: (eatCentre(db, two[1]) || {}).name || two[1], q: pq, est: true }); } }
+    f.parts = []; var tq = JSON.parse(JSON.stringify(f.q || {})); for (var dk in (f.doubt || {})) tq[dk] = Math.min(f.doubt[dk][0] || f.doubt[dk][1], f.doubt[dk][1] || f.doubt[dk][0]);
+    for (var id in tq) { var g = eatPartGuess(db, f.centre, two[1], id, tq[id]); if (g) { var pq = {}; pq[id] = g.n; f.parts.push({ to: two[1], name: (eatCentre(db, two[1]) || {}).name || two[1], q: pq, est: true }); } }
   }
   (f.parts || []).forEach(function (pt) { for (var k2 in pt.q) if (!(pt.q[k2] > 0) && pt.to) { var g2 = eatPartGuess(db, f.centre, pt.to, k2, f.q[k2]); if (g2) { pt.q[k2] = g2.n; pt.est = true; } } });
   if (!f.remark && r.remark) f.remark = r.remark;
   if (!f.recv && r.recv) f.recv = r.recv;
 }
+/* beta 1.71: the foods whose quantity the two readings of the photo give differently, until the person writes them */
+function rdDoubts(f) { return Object.keys(f.doubt || {}).filter(function (k) { var it = eatItem(view(), k); return it && it.stock && eatNum(f.q[k]) == null; }); }
+function doubtWords(it, d) { var a = Math.min(d[0], d[1]), b = Math.max(d[0], d[1]); return a ? fmt(a) + ' or ' + qtyUnit(b, it.unit) : qtyUnit(b, it.unit) + ', or not on the note'; }
+function doubtBox(f, it) {
+  if (rdDoubts(f).indexOf(it.id) < 0) return '';
+  var d = f.doubt[it.id].slice().sort(function (x, y) { return x - y; });
+  return banner('warn', 'Not clear: ' + esc(doubtWords(it, d)) + '. Look at the ' + (S.rd && S.rd.inbox ? 'photo' : 'paper') + '.') +
+    '<div class="two">' + d.map(function (n) { return btn(n ? esc(qtyUnit(n, it.unit)) : 'Not on the note', 'data-a="rdPick" data-k="' + it.id + '" data-n="' + n + '"'); }).join('') + '</div>';
+}
+A.rdPick = function (el) { S.f.q[el.getAttribute('data-k')] = el.getAttribute('data-n'); S.keepScroll = true; render(); };
 function rdBox(f) {
   var rd = S.rd; if (!rd || f.rdId !== rd.id) return '';
   var nl = rd.inbox ? inboxLeft().length : 0;
@@ -868,7 +892,7 @@ function rdBox(f) {
   if (rd.state === 'reading') return img + '<p role="status" class="small">Reading the photo… <strong class="num" id="rdsec">' + Math.round((Date.now() - rd.t0) / 1000) + '</strong> s. You can write the note meanwhile.</p>';
   if (rd.state === 'offline') return img + banner('warn', 'There is no internet, so write the note by hand; the photo is not sent.');
   if (rd.state === 'failed') return img + banner('warn', 'The photo could not be read (' + esc(rd.why) + '). Write the note here' + (rd.photo ? '. The photo stays with it.' : '.'));
-  return img + banner('warn', (rd.inbox ? 'Filled in from the photo, so check every number with the photo.' : 'Filled in from the photo, so check every number with the paper.') + readerWeak() + ((rd.cut || []).length ? ' Note ' + rd.cut.map(esc).join(', ') + ' is cut at the edge of the photo and is left out. Save it from its own photo.' : '') + (rd.reads.length > rd.i + 1 ? ' The photo has ' + rd.reads.length + ' notes. The next one opens after you save this one.' : ''));
+  return img + banner('warn', (rd.inbox ? 'Filled in from the photo, so check every number with the photo.' : 'Filled in from the photo, so check every number with the paper.') + readerWeak() + ((rd.cut || []).length ? ' Note ' + rd.cut.map(esc).join(', ') + ' is cut at the edge of the photo and is left out. Save it from its own photo.' : '') + (rd.side ? ' The note beside, with no red number in sight, is left out.' : '') + (rdDoubts(f).length ? ' Not clear: ' + listWords(rdDoubts(f).map(function (k) { return esc(eatItem(view(), k).name.toLowerCase()); })) + '. Write the quantity below.' : '') + (rd.reads.length > rd.i + 1 ? ' The photo has ' + rd.reads.length + ' notes. The next one opens after you save this one.' : ''));
 }
 A.dvRetry = function () { if (S.dv && S.dv.data) dvRead(); };
 A.say = function () { try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance('The photo says: ' + S.dv.sentence + ' Is this correct?'); u.lang = 'en-GB'; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) {} };
@@ -1223,29 +1247,70 @@ A.noteSave = function () {
   if (!eatIsDate(f.date) || f.date > todayStr()) return bad(L('The date cannot be after today.'));
   if (!eatCentre(db, f.centre)) return bad(L('Choose who the note is for.'));
   for (var k in f.q) { var n = eatNum(f.q[k]); if (n != null && n > 0) { q[k] = n; any = true; } }
+  var dbt = rdDoubts(f); if (dbt.length) return bad('Write the quantity of ' + listWords(dbt.map(function (k) { return eatItem(db, k).name.toLowerCase(); })) + '. The photo is not clear.');
   if (!any) return bad(L('Write at least one quantity.'));
-  var other = eatNote(db, no);
-  if (other && no !== f.orig && f.dupOk !== no) { f.dupOk = no; return bad('Note ' + no + L(' is already saved') + ' (' + centreName(other.centre) + ', ' + dayName(other.date) + '). ' + L('Press Save again to replace it.')); }
+  if (noteTwinOpen(true)) return;
   /* a new number for the same paper note: the old number is removed */
   if (f.orig && f.orig !== no) { var old = eatNote(db, f.orig); if (old) queueNote(old.centre, old.date, { no: old.data.no, q: old.data.q, days: old.data.days, remark: old.data.remark, recv: old.data.recv, off: true }); }
   queueNote(f.centre, f.date, { no: no, q: q, parts: (f.parts || []).filter(function (pt) { return pt.to !== f.centre; }), days: f.days || null, remark: (f.remark || '').trim(), recv: (f.recv || '').trim(), photo: f.photo || '', read: f.read && f.rdId ? f.read : null });
   if (dl) okSignal();
+  noteNext(f, no, null);
+};
+/* after a note is saved, or left as it was (kept: the note saved before): the next note of the photo, else the page the person came from */
+function noteNext(f, no, kept) {
+  var dl = S.sess.mode === 'delivery', said = 'Note ' + no + (kept ? ' was already saved and did not change.' : ' saved.');
   var rd = f.rdId && S.rd && S.rd.id === f.rdId ? S.rd : null;
   if (rd) {
-    rd.saved.push(no); if (!f.photo) rd.savedNo = no; rd.i++;
-    if (rd.reads && rd.i < rd.reads.length) { S.noteNo = ''; S.notePre = null; go('note'); S.f.rdId = rd.id; if (rd.photo) S.f.photo = rd.photo; rdFill(S.f, rd.reads[rd.i]); S.good = 'Note ' + no + ' saved. Now the next note of the photo.'; return render(); }
-    if (rd.inbox) { inboxDone(rd.inbox, false); S.rd = null; }
-    if (dl) { S.dv = { step: 'saved', nos: rd.saved, unclear: 0 }; return go('deliver'); }
+    if (!kept) { rd.saved.push(no); if (!f.photo) rd.savedNo = no; }
+    rd.i++;
+    if (rd.reads && rd.i < rd.reads.length) { S.noteNo = ''; S.notePre = null; go('note'); S.f.rdId = rd.id; if (rd.photo) S.f.photo = rd.photo; rdFill(S.f, rd.reads[rd.i]); S.good = said + ' Now the next note of the photo.'; render(); noteTwinOpen(); return; }
+    if (rd.inbox) { inboxDone(rd.inbox, !rd.saved.length); S.rd = null; }
+    if (dl) { S.dv = rd.saved.length ? { step: 'saved', nos: rd.saved, unclear: 0 } : { step: 'start' }; go('deliver'); if (kept) { S.good = said; render(); } return; }
   }
   if (dl) {
     /* back to the photos: the next note of the same picture, or the thank you */
     var v = S.dvBack; S.dvBack = null;
-    if (v && v.reads) { v.saved.push(no); if (v.i + 1 < v.reads.length) { v.i++; v.sentence = readSentence(view(), v.reads[v.i]); S.dv = v; } else S.dv = { step: 'saved', nos: v.saved, unclear: v.unclear }; }
-    else { S.dv = { step: 'start' }; go('snap'); S.good = 'Note ' + no + ' saved.'; return render(); }
+    if (v && v.reads) { if (!kept) v.saved.push(no); if (v.i + 1 < v.reads.length) { v.i++; v.sentence = readSentence(view(), v.reads[v.i]); S.dv = v; } else S.dv = v.saved.length ? { step: 'saved', nos: v.saved, unclear: v.unclear } : { step: 'start' }; }
+    else { S.dv = { step: 'start' }; go('snap'); S.good = said; return render(); }
     return go('deliver');
   }
-  S.week = eatMonday(f.date); go('deliveries'); S.good = 'Note ' + no + ' saved.'; render();
-};
+  S.week = eatMonday(kept ? kept.date : f.date); go('deliveries'); S.good = said; render();
+}
+/* beta 1.71 (comment of Mauro, 28/12: "if its already saved, press again ... dovrebbe essere più chiaro, dovrebbe apparire subito come pop up"):
+   the number of a note already saved opens a window at once: when the photo gives that number, when the person writes it, and on Save. The
+   window shows the saved note and the one on the page. Before, a line on top asked to press Save twice. A number removed, cancelled or torn
+   is not a saved note: the note written now takes its place with no question. */
+function noteTwin(f) {
+  var no = f ? eatNoteNo(f.no) : '', o = no && no !== f.orig && f.dupOk !== no ? eatNote(view(), no) : null;
+  return o && !o.data.off ? o : null;
+}
+function noteWhat(db, q, parts) { var w = noteItems(db, q || {}); return w && (parts || []).length ? w + ' · of these, ' + partsText(db, parts) : w; }
+function noteFood(f) { var q = {}; for (var k in (f.q || {})) { var n = eatNum(f.q[k]); if (n != null && n > 0) q[k] = n; } return q; }
+function noteTwinOpen(save) {
+  var f = S.f, o = S.scr === 'note' ? noteTwin(f) : null; if (!o) return false;
+  var ae = document.activeElement; if (ae && ae.blur && ae !== document.body) ae.blur();
+  if (save && S.sess.mode === 'delivery') errSignal();
+  S.notice = ''; f.twinSave = !!save;
+  openModal(function () {
+    var db = view(), no = o.data.no, q = noteFood(f), dbt = rdDoubts(f), here = [noteWhat(db, q, (f.parts || []).filter(function (pt) { return pt.to !== f.centre; }))].concat(dbt.map(function (k) { var it = eatItem(db, k); return it.name + ' ' + doubtWords(it, f.doubt[k]); })).filter(Boolean).join(' · '), was = noteWhat(db, o.data.q, o.data.parts), rd = f.rdId && S.rd && S.rd.id === f.rdId ? S.rd : null, diff = [];
+    /* what the photo did not say (a date set to the day of the photo, no centre) is not a difference */
+    var day = rd && f.dateWhy === 'none' ? '' : f.date, same = [], line = function (c, d, w) { return esc((c ? centreName(c) : 'No centre') + ', ' + (d ? dayName(d) : 'no date')) + '<br>' + esc(w); };
+    [['centre', o.centre, f.centre], ['date', o.date, day], ['food', was, dbt.length ? '' : here]].forEach(function (x) { if (x[2]) (x[1] === x[2] ? same : diff).push(x[0]); });
+    var body = '<dl class="twin"><dt>' + L('Saved') + '</dt><dd>' + line(o.centre, o.date, was) + '</dd>' + (here ? '<dt>' + L(rd ? 'On this photo' : 'On this page') + '</dt><dd>' + line(f.centre, day, here) + '</dd>' : '') + '</dl>' +
+      (here ? '<p>' + (diff.length ? 'Different ' + listWords(diff) + '.' : (same.length ? 'Same ' + listWords(same) + '.' : '')) + '</p>' : '') + (rd ? '<img class="photo twinimg" src="' + rd.img + '" alt="The photo of the delivery note">' : '');
+    var keep = f.orig ? '' : (here || rd ? btn(L('Keep the saved note'), 'data-a="twinKeep"', 'primary block') : btn(L('Open the saved note'), 'data-a="twinSee"', 'primary block'));
+    return sheet('twint', 'Note ' + esc(no) + L(' is already saved'), body, '<div class="twinfoot">' + keep + btn(L('Correct the number'), 'data-a="twinNo"', 'block') + (here || rd ? btn(L('Replace the saved note'), 'data-a="twinPut"', 'block') : '') +
+      (rd && rd.inbox && !f.orig ? small('Keep: this photo leaves the list and stays on Drive.') : '') + '</div>');
+  });
+  return true;
+}
+/* the number was written by hand: after the tap that left the box, so that tap is not lost */
+A.noteNoSet = function () { var f = S.f; setTimeout(function () { if (S.scr === 'note' && S.f === f && !S.modal) noteTwinOpen(); }, 60); };
+A.twinKeep = function () { var f = S.f, o = noteTwin(f); closeModal(); if (o) noteNext(f, o.data.no, o); };
+A.twinSee = function () { var no = eatNoteNo(S.f.no); closeModal(); S.dvBack = null; S.notePre = null; S.noteNo = no; go('note'); };
+A.twinNo = function () { closeModal(); var el = document.getElementById('nno'); if (el) { el.focus(); el.select(); } };
+/* from Save the note is saved; before Save the person still checks the form, and the button says what Save will do */
+A.twinPut = function () { var f = S.f, save = f.twinSave; f.dupOk = eatNoteNo(f.no); closeModal(); if (save) return A.noteSave(); S.keepScroll = true; render(); };
 /* beta 1.47 (Mauro, 7/12: "mi riporta in alto e devo tornare giù e premere una seconda volta: dovrebbe uscire un prompt"): a sheet asks */
 A.noteOff = function () {
   var no = S.f.orig; openModal(function () {

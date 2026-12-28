@@ -17,7 +17,11 @@ const store = { key: () => 'testkey', now: () => nowOverride || new Date().toISO
     { day: 'Monday', food: 'Eggs', lunch: 120, dinner: 40, items: [{ item: 'egg', quantity: 7 }] },
     { day: 'Tuesday', food: 'Chicken', lunch: 120, dinner: 40, other_places: [{ place: 'Ukubalula', people: 1 }], items: [{ item: 'chk', quantity: 23 }] },
     { day: 'Thursday', food: 'Fish', lunch: 100, dinner: 60, other_places: [{ place: 'Ukubalula', people: 10 }] }] }) }),
-  read: (img, db) => {
+  read: (img, db, twice) => {
+    /* beta 1.71: two readings that do not agree (the app asks for them with twice): eggs 5 or 2, the note beside with no red number */
+    if (readerMode === 'doubt') { const n = (q, x) => Object.assign({ clear: true, no: '29761', date: '', centre: 'MIN', q, recv: 'Renard', remark: '' }, x), side = { clear: false, no: '', date: '', centre: 'MIN', q: { egg: 7 } };
+      return { ok: true, photo: 'photo_doubt_29761', reads: twice ? C.eatReadMerge([n({ egg: 5, chk: 4 }), side], [n({ egg: 2, chk: 4, prk: 30 }, { no: '29761' })]) : [n({ egg: 5, chk: 4 })] }; }
+    if (readerMode === 'doubtno') return { ok: true, photo: 'photo_doubt_29762', reads: C.eatReadMerge([{ clear: true, no: '29762', date: '', centre: 'LUI', q: { egg: 2 } }], [{ clear: true, no: '29752', date: '', centre: 'LUI', q: { egg: 3 } }]) };
     if (readerMode === 'two') return { ok: true, photo: 'photo_two_notes_12345', reads: [
       { clear: true, no: '28302', date: '', centre: 'LUI', q: { egg: 10 }, recv: 'Renard', remark: '' },
       { clear: true, no: '28303', date: '', centre: 'MCU', q: { prk: 15 }, recv: 'Kabaso', remark: '' },
@@ -34,10 +38,10 @@ store.photoSave = (img, kind) => ({ ok: true, photo: 'giftphoto' + String(++gift
 store.inbox = {
   put: (id, img, at) => { const k = 'inboxphoto_' + id; if (inbox[k]) return { ok: true, photo: k, again: true }; inbox[k] = { img, at, done: false, puts: 0 }; inbox[k].puts++; return { ok: true, photo: k }; },
   list: () => Object.keys(inbox).filter(k => !inbox[k].done).map(k => ({ photo: k, at: inbox[k].at })).sort((x, y) => x.at < y.at ? -1 : 1),
-  read: (k, db, part) => {
+  read: (k, db, part, twice) => {
     const x = inbox[k]; if (!x || x.done) return { ok: false, error: 'nofile' }; let why = '';
     if (part === 'image') { x.imageN = (x.imageN || 0) + 1; return { ok: true, photo: k, image: x.img, at: x.at, reads: x.reads || [], read: !!x.reads }; }
-    if (!x.reads) { const r = readerKey ? store.read(x.img, db) : { ok: false, error: 'no_reader' }; if (r.ok) { x.reads = r.reads || [r.read]; x.readN = (x.readN || 0) + 1; } else why = r.error; }
+    if (!x.reads) { const r = readerKey ? store.read(x.img, db, twice) : { ok: false, error: 'no_reader' }; if (r.ok) { x.reads = r.reads || [r.read]; x.readN = (x.readN || 0) + 1; } else why = r.error; }
     return part === 'reads' ? { ok: true, photo: k, at: x.at, reads: x.reads || [], why, read: !!x.reads } : { ok: true, photo: k, image: x.img, at: x.at, reads: x.reads || [], why };
   },
   done: (k, discard) => { if (!inbox[k] || inbox[k].done) return { ok: true, gone: true }; inbox[k].done = true; inbox[k].discarded = !!discard; return { ok: true }; }

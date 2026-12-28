@@ -131,8 +131,12 @@ with sync_playwright() as pw:
     dayOpen(p); t = body(p); assert 'for 3 days' not in t and 'how long' not in t and 'Note 28587 saved.' in t and 'No. 28587' in t and 'Chicken 48 chickens' in t, t[:600]
     tapt(p, 'Add a delivery note'); p.fill('#nno', '28590'); pick(p, '#ncen', 'NKW'); p.fill('#q_egg', '15'); tapt(p, 'Save the note'); p.wait_for_timeout(300)
     dayOpen(p); t = body(p); assert 'Missing notes: 28588 to 28589' in t, t[:600]
-    tapt(p, 'Add a delivery note'); p.fill('#nno', '28590'); pick(p, '#ncen', 'NKW'); p.fill('#q_egg', '16'); tapt(p, 'Save the note')
-    assert 'already saved' in body(p); tapt(p, 'Save the note'); p.wait_for_timeout(300)
+    tapt(p, 'Add a delivery note'); p.fill('#nno', '28590'); pick(p, '#ncen', 'NKW'); p.fill('#q_egg', '16'); p.wait_for_timeout(200)
+    # beta 1.71 (Mauro, 28/12): the window opens as soon as the number is known, here when the person leaves its box; Save does not have to be pressed twice
+    m = p.inner_text('#modal'); assert 'Note 28590 is already saved' in m and 'Eggs 15 trays' in m and 'Open the saved note' in m and 'Replace the saved note' not in m and 'Press Save again' not in body(p), m
+    p.locator('#modal [data-a="modalClose"]').click(); p.fill('#q_egg', '16'); tapt(p, 'Save the note')
+    m = p.inner_text('#modal'); assert 'Eggs 15 trays' in m and 'Eggs 16 trays' in m and 'Different food.' in m, m; shot(p, '08c_note_twin')
+    tapt(p, 'Replace the saved note'); p.wait_for_timeout(300)
     assert 'Eggs 16 trays' in body(p) and 'Eggs 15 trays' not in body(p)
     p.locator('[data-a="noteOpen"][data-no="28590"]').click(); p.fill('#nno', '28588'); tapt(p, 'Save the note'); p.wait_for_timeout(300)
     dayOpen(p); t = body(p); assert 'No. 28588' in t and 'No. 28590' not in t and 'Missing notes: 28589' in t, t[:600]
@@ -972,11 +976,13 @@ with sync_playwright() as pw:
     dayOpen(p); t = body(p); assert 'New delivery note' in t and 'check every number with the photo' in t and 'Photo taken on' in t and p.input_value('#nno') == '28301' and p.input_value('#q_mm') == '12' and p.locator('main img.photo.rdimg.rdbig').count() == 1, t[:700]
     shot(p, '37_check_photo')
     # beta 1.47: Previous and Next on the photo
+    twin = lambda: (p.locator('#modal [data-a="modalClose"]').click(), p.wait_for_timeout(150)) if 'is already saved' in p.inner_text('#modal') else None   # beta 1.71: the reader read 28301, saved before: the window opens for each photo
+    assert 'Note 28301 is already saved' in p.inner_text('#modal'); twin()
     assert 'Photo 1 of 3' in body(p)
-    p.locator('[data-a="inboxStep"][data-d="1"]').first.click(); p.wait_for_timeout(1500); assert 'Photo 2 of 3' in body(p), body(p)[:600]
-    p.locator('[data-a="inboxStep"][data-d="-1"]').first.click(); p.wait_for_timeout(1500); assert 'Photo 1 of 3' in body(p) and p.input_value('#nno') == '28301'
-    p.locator('[data-a="inboxStep"][data-d="-1"]').first.click(); p.wait_for_timeout(1500); assert 'Photo 3 of 3' in body(p)
-    p.locator('[data-a="inboxStep"][data-d="1"]').first.click(); p.wait_for_timeout(1500); assert 'Photo 1 of 3' in body(p) and p.input_value('#nno') == '28301'
+    p.locator('[data-a="inboxStep"][data-d="1"]').first.click(); p.wait_for_timeout(1500); twin(); assert 'Photo 2 of 3' in body(p), body(p)[:600]
+    p.locator('[data-a="inboxStep"][data-d="-1"]').first.click(); p.wait_for_timeout(1500); twin(); assert 'Photo 1 of 3' in body(p) and p.input_value('#nno') == '28301'
+    p.locator('[data-a="inboxStep"][data-d="-1"]').first.click(); p.wait_for_timeout(1500); twin(); assert 'Photo 3 of 3' in body(p)
+    p.locator('[data-a="inboxStep"][data-d="1"]').first.click(); p.wait_for_timeout(1500); twin(); assert 'Photo 1 of 3' in body(p) and p.input_value('#nno') == '28301'
     p.fill('#nno', '28340'); tapt(p, 'Save the note'); p.wait_for_timeout(1500)
     dayOpen(p); t = body(p); assert 'Saved: delivery note 28340' in t and '2 photos to check' in t, t[:700]
     db = json.loads(urllib.request.urlopen(B + '/__dump').read()); n = [e for e in db['entries'] if e['type'] == 'note' and not e.get('del') and e['data']['no'] == '28340'][0]
@@ -989,10 +995,12 @@ with sync_playwright() as pw:
     p.evaluate("go('deliver')"); p.wait_for_timeout(600)
     # a photo that is not needed leaves the list, asked twice; beta 1.24: a copy of a note already saved is said so
     p.locator('[data-a="dvHand"]').count(); tapt(p, 'Check the next photo'); p.wait_for_timeout(1500)
+    m = p.inner_text('#modal'); assert 'Note 28301 is already saved' in m and 'Keep the saved note' in m and 'this photo leaves the list and stays on Drive' in m, m   # beta 1.71: the window opens by itself
+    p.locator('#modal [data-a="modalClose"]').click(); p.wait_for_timeout(150)
     dayOpen(p); t = body(p); assert 'Note 28301 is already saved (Holy Family, Thu 19 Nov). This photo is probably a copy.' in t, t[:900]   # the reader read 28301, saved before
     p.fill('#nno', '28399'); p.evaluate("render()"); p.wait_for_timeout(150)
     assert 'is already saved' not in body(p) and p.get_by_role('button', name='Not needed (a copy, or not a note): take this photo off the list').count() == 1
-    p.fill('#nno', '28301'); p.evaluate("render()"); p.wait_for_timeout(150)
+    p.fill('#nno', '28301'); p.evaluate("render()"); p.wait_for_timeout(150); twin()
     tapt(p, 'Already saved: take this photo off the list'); assert 'Take this photo off the list?' in p.inner_text('#modal')   # beta 1.47: a sheet asks
     tapt(p, 'Keep it'); assert p.locator('#modal .cyp-sheet').count() == 0
     tapt(p, 'Already saved: take this photo off the list'); tapt(p, 'Yes, take it off'); p.wait_for_timeout(1200)
@@ -1003,7 +1011,7 @@ with sync_playwright() as pw:
     dayOpen(p); t = body(p); assert '1 photo of delivery notes to check.' in t, t[:900]
     p.locator('[data-inboxline] button').click(); p.wait_for_timeout(600)
     dayOpen(p); t = body(p); assert '1 photo to check' in t and 'Add a delivery note' in t, t[:700]
-    tapt(p, 'Check the next photo'); p.wait_for_timeout(1500)
+    tapt(p, 'Check the next photo'); p.wait_for_timeout(1500); twin()
     assert p.input_value('#nno') == '28301' and 'How long should it last?' not in body(p)
     p.fill('#nno', '28341'); tapt(p, 'Save the note'); p.wait_for_timeout(1500)
     dayOpen(p); t = body(p); assert 'Note 28341 saved.' in t and 'to check' not in t, t[:700]

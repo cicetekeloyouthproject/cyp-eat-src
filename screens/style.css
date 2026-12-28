@@ -380,4 +380,11 @@ textarea.cyp-input{resize:none}
 .lkform { display: grid; gap: var(--space-3); }
 .lkform p { margin: 0; }
 .gsibtn { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
+/* beta 1.71: the window of a note already saved: the saved note and the one on the page, one under the other */
+.twin { margin: 0; display: grid; gap: var(--space-1); }
+.twin dt { font-weight: 700; }
+.twin dd { margin: 0 0 var(--space-2); }
+.twinimg { display: block; width: 100%; max-height: 46vh; object-fit: contain; object-position: left top; }
+.twinfoot { display: grid; gap: var(--space-2); }
+.twinfoot p { margin: 0; }
 </style>

@@ -35,11 +35,11 @@ SCREENS.note = function () {
   return (dl ? backBtn('snap', L('Back')) : backBtn('deliveries', L('Delivery notes'))) + (f.orig ? '' : langCard()) +
     title(f.orig ? 'Delivery note ' + esc(f.orig) : L('New delivery note')) + rdBox(f) +
     (f.photo && !(S.rd && f.rdId === S.rd.id) ? '<a class="cyp-btn" target="_blank" rel="noopener" href="https://drive.google.com/file/d/' + esc(f.photo) + '/view">' + ic('camera') + L('See the photo of the note') + '</a>' : '') +
-    card(field(L('Note number (the red number)'), 'nno', '<input id="nno" class="cyp-input num" type="text" inputmode="numeric" autocomplete="off" data-f="no" value="' + esc(f.no) + '"' + (f.orig ? '' : ' data-focus') + '>') +
+    card(field(L('Note number (the red number)'), 'nno', '<input id="nno" class="cyp-input num" type="text" inputmode="numeric" autocomplete="off" data-f="no" data-a-change="noteNoSet" value="' + esc(f.no) + '"' + (f.orig ? '' : ' data-focus') + '>') +
       field(L('Date on the note'), 'ndt', '<input id="ndt" class="cyp-input" type="date" max="' + t + '" data-f="date" value="' + esc(f.date) + '">') + noteDateNote(db, f)) +
     card(pl.length > 3 ? selectField(L(dl ? 'The note is for' : 'Centre'), 'ncen', (f.centre ? [] : [['', L('Choose')]]).concat(pl.map(function (c) { return [c.id, shown(c.name)]; })), f.centre, 'noteCentreSel')
       : choice(L(dl ? 'The note is for' : 'Centre'), pl.map(function (c) { return { l: esc(shown(c.name)), on: c.id === f.centre, at: 'data-a="noteCentre" data-id="' + c.id + '"' }; }), { name: 'ncen' })) +
-    card(h3(L('What is on the note')) + stock.map(function (it) { return qRow(it.id, foodName(it), it.unit, f.q[it.id], undefined, stepOf(it.unit)); }).join('') + noteOdd(db, f)) +
+    card(h3(L('What is on the note')) + stock.map(function (it) { return qRow(it.id, foodName(it), it.unit, f.q[it.id], undefined, stepOf(it.unit), doubtBox(f, it)); }).join('') + noteOdd(db, f)) +
     /* beta 1.47 (Mauro, 7/12: "apart for another place non si capisce benissimo perché ogni tanto è già fillata"): closed until it is needed;
        the place and the food start empty; once both are chosen, the quantity is estimated from the last notes of the two places */
     fold('noteparts', L('A part for another place') + ((f.parts || []).length ? ': ' + esc(partsText(db, f.parts)) : ''), (f.parts || []).length ? '' : L('Only when the note sends part of it to another place.'),
@@ -51,7 +51,7 @@ SCREENS.note = function () {
       btn(L('Add the part'), 'data-a="partAdd"'), true) +
     card(field(L('Remark on the note'), 'nrm', '<input id="nrm" class="cyp-input" type="text" data-f="remark" value="' + esc(f.remark) + '">', L('For two weeks, for Chinika House…')) +
       field(L('Received by'), 'nrc', '<input id="nrc" class="cyp-input" type="text" data-f="recv" value="' + esc(f.recv) + '">')) +
-    btn(L('Save the note'), 'data-a="noteSave"', 'primary block') +
+    btn(f.dupOk && f.dupOk === eatNoteNo(f.no) && f.dupOk !== f.orig ? L('Save and replace note ') + esc(f.dupOk) : L('Save the note'), 'data-a="noteSave"', 'primary block') +
     (S.rd && S.rd.inbox && f.rdId === S.rd.id ? inboxDropBtn(f) : '') +
     (f.orig ? btn(L('Remove this note'), 'data-a="noteOff"', 'danger') : '');
 };
@@ -62,6 +62,7 @@ function noteDateNote(db, f) {
   if (f.dateWas && f.date && f.dateWas !== f.date) out += banner('warn', 'The photo seems to say ' + sd(f.dateWas) + (f.dateWhy === 'after' ? ', after the day of the photo' : (f.dateWhy === 'order' ? ', long before the note saved just before' : ', too long ago')) + ': the date was set to ' + sd(f.date) + how + '. Check it with the photo.');
   else if (f.dateWhy === 'none' && S.rd && f.rdId === S.rd.id) out += banner('warn', 'Date not read. Set to ' + sd(f.date) + how + '. Check it with the photo.');
   if (f.noGuess && f.no) out += banner('warn', 'Red number not read. ' + esc(f.no) + ' is the next number of the booklet used last. Check it with the photo.');
+  if (f.noDoubt && !f.noGuess && f.noDoubt.indexOf(eatNoteNo(f.no)) >= 0 && S.rd && f.rdId === S.rd.id) out += banner('warn', 'Red number not clear: ' + esc(f.noDoubt.join(' or ')) + '. Check it with the photo.');
   var nr = f.no && f.date ? eatNoteNear(db, f.no) : null;
   if (nr && nr.prev && f.date < nr.prev.date) out += small('Note ' + esc(nr.prev.no) + ' is of ' + sd(nr.prev.date) + ': this date is earlier. Right if the note was back dated, else check it.');
   return out;
