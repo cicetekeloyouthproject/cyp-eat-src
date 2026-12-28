@@ -42,7 +42,7 @@ function homeTodo(db, cs, t) {
   });
   if (inboxCount()) out.push([1, null, tag('warn', 'Photos'), plural(inboxCount(), 'photo', 'photos') + ' of delivery notes to check.', 'Open them and save the notes.', 'data-a="go" data-to="deliveries"']);
   var gaps = eatNoteGaps(db);
-  if (gaps.length) out.push([2, null, tag('', 'Notes'), 'Some delivery note numbers were skipped: ' + esc(gapsText(gaps)) + '. Check them.', 'Find the paper notes of these days and save them, or ask the canteen why the numbers are missing.', 'data-a="go" data-to="deliveries"']);
+  if (gaps.length) out.push([2, null, tag('', 'Notes'), 'Delivery notes not saved: ' + esc(gapsText(gaps)) + '. The notes before and after are saved.', 'Open the list, then write each note or mark it as cancelled.', 'data-a="go" data-to="deliveries"']);
   return out.sort(function (x, y) { return x[0] - y[0]; });
 }
 function homeTodoHtml(db, cs, t) {

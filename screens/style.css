@@ -387,4 +387,8 @@ textarea.cyp-input{resize:none}
 .twinimg { display: block; width: 100%; max-height: 46vh; object-fit: contain; object-position: left top; }
 .twinfoot { display: grid; gap: var(--space-2); }
 .twinfoot p { margin: 0; }
+/* beta 1.71: a missing number, with the notes before and after */
+.gapbtns { margin-top: var(--space-2); }
+.gapbtns .cyp-btn { height: auto; min-height: 48px; padding: var(--space-1) var(--space-2); white-space: normal; }
+.gapnear span { display: block; font-size: 0.8125rem; font-weight: 400; }
 </style>

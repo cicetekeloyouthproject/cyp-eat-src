@@ -1249,6 +1249,11 @@ A.noteVoid = function (el) {
 };
 function queueNote(centre, date, data) { queue({ kind: 'entry', e: { type: 'note', centre: centre, date: date, meal: '', data: data, by: S.sess.nid || '', byName: myName() || 'Overview', at: nowIso() } }); }
 A.noteNew = function () { S.noteNo = ''; go('note'); };
+/* beta 1.71: a missing number is written from its row; the date is filled in only when the notes before and after have the same one */
+A.noteGap = function (el) {
+  var no = el.getAttribute('data-no'), n = eatNoteNear(view(), no); S.noteNo = ''; S.notePre = { no: no }; go('note');
+  S.f.date = n.prev && n.next && n.prev.date === n.next.date ? n.prev.date : ''; render();
+};
 A.noteOpen = function (el) { S.noteNo = el.getAttribute('data-no'); go('note'); };
 A.partAdd = function () {
   var db = view(), f = S.f, to = (document.getElementById('pto') || {}).value, id = (document.getElementById('pit') || {}).value, n = eatNum((document.getElementById('pqt') || {}).value), it = eatItem(db, id), have = eatNum(f.q[id]) || 0;
@@ -1267,6 +1272,7 @@ A.noteSave = function () {
   var f = S.f, db = view(), no = eatNoteNo(f.no), q = {}, any = false, dl = S.sess.mode === 'delivery';
   function bad(m) { S.notice = m; if (dl) errSignal(); return render(); }
   if (!no) return bad(L('Write the red number of the note.'));
+  if (!f.date) return bad(L('Write the date on the note.'));
   if (!eatIsDate(f.date) || f.date > todayStr()) return bad(L('The date cannot be after today.'));
   if (!eatCentre(db, f.centre)) return bad(L('Choose who the note is for.'));
   for (var k in f.q) { var n = eatNum(f.q[k]); if (n != null && n > 0) { q[k] = n; any = true; } }

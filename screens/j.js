@@ -3,17 +3,8 @@ SCREENS.deliveries = function () {
   var out = (S.sess.mode === 'admin' ? backBtn('overview', 'Weekly') : weekLink()) + title('Delivery notes') + '<p class="muted">Copy the delivery notes of Self Reliance once a week, one by one.</p>' + weekBar() +
     '<div class="two">' + btn('Add a delivery note', 'data-a="noteNew"', 'primary') + btn('Record a donation', 'data-a="giftNew"', '', 'gift') + '</div>' + inboxCard();
   /* beta 1.47 (Mauro, 7/12: "quelle che mi segnali come mancanti non le capisco") */
-  if (gaps.length) out += banner('danger', 'Missing notes: ' + gapsText(gaps) + '. The notes before and after these numbers are saved. Find these in the booklet and save them, or ask for a photo.' + (S.sess.mode === 'admin' ? ' A note cancelled or torn in the booklet: mark it below.' : ' Write a torn or cancelled note in a comment.'));
-  /* beta 1.61 (Mauro, comment of 18/12: "dammi possibilità di addressare questa cosa: era una bolla cancellata"): the office marks a missing
-     number as cancelled or torn; it is saved as a note without food, taken away (off), so the number is no longer missing and counts nowhere.
-     Saving a real note with that number later replaces it */
-  if (gaps.length && S.sess.mode === 'admin') {
-    var miss = []; gaps.forEach(function (g) { for (var x = g.from; x <= g.to && miss.length < 12; x++) miss.push(x); });
-    out += card(h3('Cancelled or torn notes') + list(miss.map(function (no) {
-      return S.f.voidAsk === String(no) ? '<div class="cyp-row"><div class="cyp-row__text"><b>No. ' + no + ' cancelled or torn?</b><span>It will not be counted as missing. If you find it later, save it as usual.</span><div class="two">' + btn('Yes, cancelled', 'data-a="noteVoid" data-no="' + no + '"', 'primary') + btn('No', 'data-a="noteVoidNo"') + '</div></div></div>'
-        : row('', 'No. ' + no, 'Not saved', btn('Cancelled or torn', 'data-a="noteVoidAsk" data-no="' + no + '"'));
-    }).join('')));
-  }
+  if (gaps.length) out += banner('danger', 'Missing notes: ' + gapsText(gaps) + '. The notes before and after these numbers are saved. ' + (S.sess.mode === 'admin' ? 'Find them below, one by one.' : 'Find these in the booklet and save them, or ask for a photo. Write a torn or cancelled note in a comment.'));
+  if (gaps.length && S.sess.mode === 'admin') out += gapsCard(db, gaps);
   /* beta 1.65: the bin of the delivery notes, for the office: a note removed by mistake comes back as it was */
   if (S.sess.mode === 'admin') out += giftsCard(db) + trashCard(db);
   var any = false;
@@ -29,6 +20,20 @@ SCREENS.deliveries = function () {
   if (!any) out += '<p class="muted">No delivery notes saved for this week.</p>';
   return out;
 };
+/* beta 1.71 (Mauro, comment of 28/12 on the card of General: "dove le vedo le bolle da controllare?"): for each missing number the note before
+   and the note after, which open with their photo (a photo of the booklet often shows two notes), a button to write the missing one with its
+   number already in the form, and, since beta 1.61 (comment of 18/12: "era una bolla cancellata"), Cancelled or torn: saved as a note without
+   food, taken away (off), so the number is no longer missing and counts nowhere. Saving a real note with that number later replaces it */
+function gapsCard(db, gaps) {
+  var miss = []; gaps.forEach(function (g) { for (var x = g.from; x <= g.to && miss.length < 12; x++) miss.push(x); });
+  function near(x, w) { var e = x && eatNote(db, x.no); return e ? btn('<span class="gapnear">Note ' + w + ': ' + esc(x.no) + '<span>' + esc(centreName(e.centre)) + ', ' + hmDay(e.date) + '</span></span>', 'data-a="noteOpen" data-no="' + esc(x.no) + '"') : ''; }
+  return card(h3('Find the missing notes') + small('One photo of the booklet can show two notes. Look for the missing note in the photo of the note before or after.') + list(miss.map(function (no) {
+    var n = eatNoteNear(db, no);
+    return '<div class="cyp-row"><div class="cyp-row__text">' + (S.f.voidAsk === String(no)
+      ? '<b>No. ' + no + ' cancelled or torn?</b><span>It will not be counted as missing. If you find it later, save it as usual.</span><div class="two">' + btn('Yes, cancelled', 'data-a="noteVoid" data-no="' + no + '"', 'primary') + btn('No', 'data-a="noteVoidNo"') + '</div>'
+      : '<b>No. ' + no + '</b><span>Not saved</span><div class="two gapbtns">' + near(n.prev, 'before') + near(n.next, 'after') + btn('Write note ' + no, 'data-a="noteGap" data-no="' + no + '"', 'primary') + btn('Cancelled or torn', 'data-a="noteVoidAsk" data-no="' + no + '"') + '</div>') + '</div></div>';
+  }).join('')));
+}
 SCREENS.note = function () {
   var db = view(), f = S.f, t = todayStr(), dl = S.sess.mode === 'delivery', pl = places(db), stock = db.items.filter(function (it) { return it.stock; });
   var others = pl.filter(function (c) { return c.id !== f.centre; });

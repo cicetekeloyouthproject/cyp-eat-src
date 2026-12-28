@@ -134,6 +134,11 @@ with sync_playwright() as pw:
     dayOpen(p); t = body(p); assert 'for 3 days' not in t and 'how long' not in t and 'Note 28587 saved.' in t and 'No. 28587' in t and 'Chicken 48 chickens' in t, t[:600]
     tapt(p, 'Add a delivery note'); p.fill('#nno', '28590'); pick(p, '#ncen', 'NKW'); p.fill('#q_egg', '15'); tapt(p, 'Save the note'); p.wait_for_timeout(300)
     dayOpen(p); t = body(p); assert 'Missing notes: 28588 to 28589' in t, t[:600]
+    # beta 1.71 (Mauro, comment of 28/12: "dove le vedo le bolle da controllare?"): each missing number with the notes before and after, and its own button
+    assert 'Find the missing notes' in t and 'Note before: 28587' in t and 'Note after: 28590' in t and 'Write note 28588' in t and p.locator('[data-a="noteVoidAsk"]').count() == 2, t[:1200]
+    p.locator('.gapbtns [data-a="noteOpen"]').first.click(); p.wait_for_timeout(200); assert p.input_value('#nno') == '28587'; p.locator('main .bk').first.click(); p.wait_for_timeout(300)
+    p.locator('[data-a="noteGap"][data-no="28589"]').click(); p.wait_for_timeout(200); assert p.input_value('#nno') == '28589' and p.input_value('#ndt') == '2026-11-19' and p.input_value('#q_chk') == '', p.input_value('#ndt')
+    p.locator('main .bk').first.click(); p.wait_for_timeout(300); assert 'Missing notes: 28588 to 28589' in body(p)
     tapt(p, 'Add a delivery note'); p.fill('#nno', '28590'); pick(p, '#ncen', 'NKW'); p.fill('#q_egg', '16'); p.wait_for_timeout(200)
     # beta 1.71 (Mauro, 28/12): the window opens as soon as the number is known, here when the person leaves its box; Save does not have to be pressed twice
     m = p.inner_text('#modal'); assert 'Note 28590 is already saved' in m and 'Eggs 15 trays' in m and 'Open the saved note' in m and 'Replace the saved note' not in m and 'Press Save again' not in body(p), m
@@ -141,7 +146,7 @@ with sync_playwright() as pw:
     m = p.inner_text('#modal'); assert 'Eggs 15 trays' in m and 'Eggs 16 trays' in m and 'Different food.' in m, m; shot(p, '08c_note_twin')
     tapt(p, 'Replace the saved note'); p.wait_for_timeout(300)
     assert 'Eggs 16 trays' in body(p) and 'Eggs 15 trays' not in body(p)
-    p.locator('[data-a="noteOpen"][data-no="28590"]').click(); p.fill('#nno', '28588'); tapt(p, 'Save the note'); p.wait_for_timeout(300)
+    p.locator('[data-a="noteOpen"][data-no="28590"]').last.click(); p.fill('#nno', '28588'); tapt(p, 'Save the note'); p.wait_for_timeout(300)
     dayOpen(p); t = body(p); assert 'No. 28588' in t and 'No. 28590' not in t and 'Missing notes: 28589' in t, t[:600]
     shot(p, '08b_deliveries')
     p.locator('nav [data-to="overview"]').click(); p.wait_for_timeout(300)
