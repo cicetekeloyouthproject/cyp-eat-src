@@ -108,7 +108,11 @@ A.pinSave = function () {
   var salt = uid() + uid(), cred = credOf(salt, p), w = S.f.which;
   queue({ kind: 'pin_set', which: w, salt: salt, cred: cred });
   if (w === 'admin') { S.sess.cred = cred; KV.set('sess', S.sess); S.verif.admin = sha256('v:' + cred); KV.set('verif', S.verif); }
-  S.msg = ''; closeModal(); S.good = ({ entry: 'Data entry PIN', admin: 'Overview PIN', delivery: 'Deliveries PIN' }[w]) + ' saved.' + (w === 'entry' ? ' Send the new PIN to the people who count.' : (w === 'delivery' ? ' Send the link and this PIN to the person who brings the deliveries.' : '')); S.keepScroll = true; render();
+  S.msg = ''; closeModal(); S.good = ({ entry: 'Data entry PIN', admin: 'Overview PIN', delivery: 'Deliveries PIN' }[w]) + ' saved.' + (w === 'entry' ? ' Send the new PIN to the people who count.' : (w === 'delivery' ? ' Send this PIN to the person who brings the deliveries: they write it once on their phone.' : '')); S.keepScroll = true; render();
+};
+A.delOpenSet = function (el) {
+  var on = !!el.getAttribute('data-v'); if (on === delOpen()) return;
+  queue({ kind: 'pin_open', on: on }); S.good = on ? 'Deliveries opens with no PIN.' : 'Deliveries asks its PIN once on each phone.'; S.keepScroll = true; render();
 };
 A.copyLink = function () {
   var code = btoa(S.cfg.url + '|' + S.cfg.key).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

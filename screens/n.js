@@ -319,7 +319,10 @@ SCREENS.settings = function () {
     places: function () { return placesCard(db); },
     pins: function () {
       return card(h3('PINs') + btn('Change the data entry PIN', 'data-a="pinChange" data-w="entry"') + btn('Change the overview PIN', 'data-a="pinChange" data-w="admin"') + btn(db.settings && db.settings.delivery ? 'Change the deliveries PIN' : 'Set the deliveries PIN', 'data-a="pinChange" data-w="delivery"') + small('Deliveries: the person who brings the food takes a photo of each delivery note.')) +
-        card(h3('Link to the app') + btn('Copy the link', 'data-a="copyLink"') + small('Who has a cicetekelo.org account needs no link: they open eat.cicetekelo.org and sign in with Google, then write the PIN. Send the link only to the others. The PIN decides whether it opens data entry, deliveries or the overview. Send the link and the PIN in two separate messages.'));
+        (db.settings && db.settings.delivery ? card(h3('How Deliveries opens') + choice('', [{ l: 'PIN once on each phone', on: !db.settings.delivery.open, at: 'data-a="delOpenSet" data-v=""' }, { l: 'No PIN', on: !!db.settings.delivery.open, at: 'data-a="delOpenSet" data-v="1"' }], { aria: 'How Deliveries opens' }) +
+          small('With no PIN, anyone who opens eat.cicetekelo.org can see, save, change and remove the delivery notes.')) : '') +
+        card(h3('Open CYP EAT on a new phone') + '<p>Open eat.cicetekelo.org. No link is needed.</p>' + small('Enter data asks its PIN. Deliveries asks its PIN once' + (db.settings && db.settings.delivery && db.settings.delivery.open ? ', and now it has no PIN' : '') + '. Overview asks a cicetekelo.org account once, then its PIN.') +
+          btn('Copy the link', 'data-a="copyLink"') + small('The link is for the overview on a phone with no cicetekelo.org account. Send the link and the PIN in two separate messages.'));
     },
     reader: function () {
       /* beta 1.47: what the reader is told besides the photo: the last notes of each place and the corrections of the office */

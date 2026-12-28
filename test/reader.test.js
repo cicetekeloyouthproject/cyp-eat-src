@@ -7,7 +7,7 @@ let answers = [];
 const g = {
   PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null) }) },
   UrlFetchApp: { fetch: (url, o) => { calls.push({ url, body: JSON.parse(o.payload) }); const a = answers.shift(); return { getResponseCode: () => a.code, getContentText: () => a.text }; } },
-  Utilities: { formatDate: (d) => d.toISOString().slice(0, 10) }, DriveApp: {}, SpreadsheetApp: {}, LockService: {}, ScriptApp: {}, CacheService: {}, Logger: { log: () => {} }, ContentService: {}
+  Utilities: { formatDate: (d) => d.toISOString().slice(0, 10), DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }, computeDigest: (a, x) => Array.from(require('crypto').createHash(a).update(x, 'utf8').digest()).map((b) => (b > 127 ? b - 256 : b)) }, DriveApp: {}, SpreadsheetApp: {}, LockService: {}, ScriptApp: {}, CacheService: {}, Logger: { log: () => {} }, ContentService: {}
 };
 vm.createContext(g); vm.runInContext(code, g);
 const db = g.eatNewDb();
@@ -111,6 +111,24 @@ assert.ok(calls[0].body.contents[0].parts[0].text.indexOf('28317 (Mealie meal)')
   assert.equal(post({ action: 'open' }).error, 'google'); assert.equal(post({ action: 'hello' }).error, 'key'); assert.equal(post({ action: 'open', key: 'wrong', idToken: T }).error, 'key');
   p2.movedTo = 'https://script.google.com/macros/s/NEW/exec'; assert.deepEqual(post({ action: 'open', idToken: T }), { ok: false, error: 'moved', url: p2.movedTo }); assert.equal(post({ action: 'hello' }).error, 'key'); delete p2.movedTo;
   p2.busy = '1'; assert.equal(post({ action: 'open', idToken: T }).error, 'busy'); delete p2.busy; delete p2.key; assert.equal(tok({}).error, 'open_off');
+}
+
+// 8b. beta 1.71: Enter data and Deliveries with no link (the PIN checked here, no lock unless something is written), and the key of Deliveries
+{
+  const g2 = Object.assign({}, g, { Logger: { log: () => {} } }), p2 = { key: 'THEKEY' }; let locks = 0, saved = null;
+  g2.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => (k in p2 ? p2[k] : null) }) };
+  g2.LockService = { getScriptLock: () => { locks++; return { waitLock: () => {}, releaseLock: () => {} }; } };
+  vm.createContext(g2); vm.runInContext(code, g2); g2.reply_ = (x) => x;
+  const db = g2.eatNewDb(); db.settings.entry = { salt: 's1', cred: 'c1' }; db.settings.admin = { salt: 's2', cred: 'c2' }; db.settings.delivery = { salt: 's3', cred: 'c3' };
+  const st0 = vm.runInContext('store_', g2), dk = 'delivery.' + require('crypto').createHash('sha256').update('delivery:THEKEY').digest('hex');
+  g2.db1 = db; vm.runInContext('store_ = (function (f) { return function () { var s = f(); s.load = function () { return db1; }; s.save = function (d) { saved1++; }; return s; }; })(store_); var saved1 = 0;', g2);
+  const post = (o) => JSON.parse(JSON.stringify(g2.doPost({ postData: { contents: JSON.stringify(o) } })));
+  assert.ok(st0); assert.deepEqual(post({ action: 'open', mode: 'entry' }), { ok: false, error: 'ask', salt: 's1' }); assert.equal(locks, 0);
+  const e = post({ action: 'open', mode: 'entry', cred: 'c1' }); assert.equal(e.key, 'entry.' + require('crypto').createHash('sha256').update('entry:THEKEY').digest('hex')); assert.equal(e.hello.ok, true); assert.equal(locks, 0);
+  const d = post({ action: 'open', mode: 'delivery', cred: 'c3' }); assert.equal(d.key, dk); assert.equal(locks, 0);
+  assert.equal(post({ action: 'open', mode: 'entry', cred: 'bad' }).error, 'pin'); assert.equal(locks, 1); assert.equal(vm.runInContext('saved1', g2), 1);
+  assert.equal(post({ action: 'hello', key: dk }).ok, true); assert.equal(post({ action: 'sync', key: dk, mode: 'admin', cred: 'c2', ops: [] }).error, 'pin');   // the key of Deliveries is never the Overview
+  p2.movedTo = 'https://script.google.com/macros/s/NEW/exec'; assert.equal(post({ action: 'hello', key: dk }).error, 'moved'); assert.equal(post({ action: 'hello', key: e.key }).error, 'moved'); assert.equal(post({ action: 'hello', key: 'entry.x' }).error, 'key'); assert.equal(post({ action: 'open', mode: 'delivery' }).error, 'moved'); assert.equal(post({ action: 'hello', key: 'x' }).error, 'key');
 }
 
 // 9. beta 1.71: the photo read twice at the same time, only for the app that asks for it; the second busy, both busy, a Claude key

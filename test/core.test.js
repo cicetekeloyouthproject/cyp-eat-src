@@ -1063,5 +1063,50 @@ console.log('core tests 1.60: all passed');
   m = J(C.eatReadMerge([n('29740', { egg: 4 }), n('29739', { egg: 7 })], [n('29739', { egg: 7 })])); assert.ok(!m[0].doubt && !m[0].noDoubt && !m[1].doubt);
   /* the first saw only the note at the edge */
   m = J(C.eatReadMerge([n('', { egg: 2 }, { centre: 'LUI' })], [n('29756', { egg: 7 }), n('', { egg: 2 }, { centre: 'LUI' })])); assert.deepEqual(m.map(function (x) { return x.no; }), ['', '29756']); assert.ok(!m[0].doubt);
-  console.log('core tests 1.71: all passed');
+  // beta 1.71 (Mauro, 28/12): Google only for the Overview; Enter data and Deliveries open with their PIN on a device with no link, Deliveries also with no PIN
+{
+  let m3 = null, t3 = '2026-12-28T13:00:00.000Z'; const st = { key: () => 'K', partKey: (m) => m + '.K', now: () => t3, load: () => m3 && JSON.parse(JSON.stringify(m3)), save: (d) => { m3 = JSON.parse(JSON.stringify(d)); } };
+  const H = (r) => C.eatHandle(r, st), full = (o) => H(Object.assign({ key: 'K' }, o)), lim = (o) => H(Object.assign({ key: 'delivery.K' }, o));
+  assert.equal(H({ action: 'open', mode: 'entry' }).error, 'no_pin');
+  full({ action: 'setup', entry: { salt: 'a', cred: 'ca' }, admin: { salt: 'b', cred: 'cb' } });
+  assert.equal(H({ action: 'open', mode: 'delivery' }).error, 'no_pin');
+  let n3 = 0; const adm = (o) => full({ action: 'sync', mode: 'admin', cred: 'cb', ops: [Object.assign({ id: 'z' + (++n3) }, o)] }).results[0];
+  assert.equal(adm({ kind: 'pin_open', on: false }).error, 'fields'); assert.ok(adm({ kind: 'pin_set', which: 'delivery', salt: 'd', cred: 'cd' }).ok);
+  assert.ok(adm({ kind: 'name_add', name: 'Beatrice', role: 'Educator' }).ok);
+  assert.ok(adm({ kind: 'entry', e: { type: 'people', centre: 'MIN', date: '2026-12-28', meal: 'Lunch', data: { n: 40, done: true } } }).ok);
+  // Enter data: the salt, a wrong PIN, the right one gives the key of the link and what the first page needs
+  assert.deepEqual(H({ action: 'open', mode: 'entry' }), { ok: false, error: 'ask', salt: 'a' }); assert.equal(H({ action: 'open', mode: 'entry', cred: 'x' }).error, 'pin');
+  let r = H({ action: 'open', mode: 'entry', cred: 'ca' }); assert.equal(r.key, 'entry.K'); assert.equal(r.hello.settings.entry.salt, 'a'); assert.equal(r.hello.names.length, 1); assert.equal(m3.settings.guess.entry, undefined);
+  // this key: Enter data and Deliveries with their PIN, never the Overview, also with its PIN
+  const ek = (o) => H(Object.assign({ key: 'entry.K' }, o));
+  assert.ok(ek({ action: 'sync', mode: 'entry', cred: 'ca', since: 0 }).entries.some((e) => e.type === 'people')); assert.ok(ek({ action: 'login', mode: 'delivery', cred: 'cd' }).ok);
+  assert.equal(ek({ action: 'login', mode: 'admin', cred: 'cb' }).error, 'rights'); assert.equal(ek({ action: 'sync', mode: 'admin', cred: 'cb', since: 0 }).error, 'rights'); assert.equal(ek({ action: 'reader_key', mode: 'admin', cred: 'cb' }).error, 'rights');
+  assert.equal(ek({ action: 'sync', cred: 'cb', since: 0 }).error, 'pin'); m3.settings.fails = {};
+  ['delivery.', 'entry.', 'admin.K', 'delivery.x', 'entry.undefined'].forEach((k) => assert.equal(H({ action: 'hello', key: k }).error, 'key'));
+  // the Overview never opens with a PIN alone
+  assert.equal(H({ action: 'open', mode: 'admin', cred: 'cb' }).error, 'open_off');
+  // five wrong: one minute, then two, four ... one hour at most; the phones in use are never locked by it
+  for (let k = 1; k <= 45; k++) {
+    const e = H({ action: 'open', mode: 'entry', cred: 'x' + k }); assert.equal(e.error, k % 5 ? 'pin' : 'locked');
+    if (k % 5 === 0) { const min = (Date.parse(e.until) - Date.parse(t3)) / 60000; assert.equal(min, Math.min(60, Math.pow(2, k / 5 - 1))); assert.equal(H({ action: 'open', mode: 'entry', cred: 'ca' }).error, 'locked'); assert.equal(H({ action: 'open', mode: 'entry' }).error, 'locked'); assert.ok(full({ action: 'login', mode: 'entry', cred: 'ca' }).ok); assert.equal(H({ action: 'open', mode: 'delivery' }).error, 'ask'); t3 = new Date(Date.parse(e.until) + 1000).toISOString(); }
+  }
+  assert.ok(H({ action: 'open', mode: 'entry', cred: 'ca' }).ok); assert.equal(H({ action: 'open', mode: 'entry', cred: 'x' }).error, 'pin');
+  // Deliveries with its PIN: a key of its own
+  r = H({ action: 'open', mode: 'delivery', cred: 'cd' }); assert.equal(r.key, 'delivery.K'); assert.deepEqual(r.hello.names, []);
+  assert.equal(lim({ action: 'login', mode: 'delivery', cred: 'cd' }).ok, true);
+  const note = (o) => ({ kind: 'entry', e: Object.assign({ type: 'note', centre: 'MIN', date: '2026-12-28', data: { no: '29760', q: { egg: 2 } } }, o) });
+  r = lim({ action: 'sync', mode: 'delivery', cred: 'cd', since: 0, ops: [Object.assign({ id: 'n1' }, note()), { id: 'n2', kind: 'entry', e: { type: 'people', centre: 'MIN', date: '2026-12-28', meal: 'Lunch', data: { n: 1 } } }, { id: 'n3', kind: 'pin_open', on: true }] });
+  assert.deepEqual(r.results.map((x) => x.error || 'ok'), ['ok', 'rights', 'rights']); assert.ok(r.entries.length && r.entries.every((e) => e.type === 'note')); assert.deepEqual(r.names, []); assert.deepEqual(r.comments, []);
+  assert.ok(full({ action: 'sync', mode: 'entry', cred: 'ca', since: 0 }).entries.some((e) => e.type === 'people'));
+  // whatever it says, the key of Deliveries is Deliveries: not the Overview, not Enter data, not the settings
+  ['admin', 'entry'].forEach((m) => assert.equal(lim({ action: 'sync', mode: m, cred: m === 'admin' ? 'cb' : 'ca', since: 0 }).error, 'pin'));
+  ['setup', 'reader_key', 'note_read', 'open'].forEach((a) => assert.equal(lim({ action: a, mode: 'admin', cred: 'cb' }).error, 'rights'));
+  m3.settings.fails = {}; m3.settings.lock = {};
+  // no PIN: opens at once, on the phones with the link too (an app of before sends any PIN); then the PIN comes back
+  assert.ok(adm({ kind: 'pin_open', on: true }).ok); r = H({ action: 'open', mode: 'delivery' }); assert.equal(r.key, 'delivery.K'); assert.equal(r.hello.settings.delivery.open, true);
+  assert.ok(lim({ action: 'sync', cred: 'open', since: 0 }).ok); assert.ok(full({ action: 'login', mode: 'delivery', cred: 'any' }).ok); assert.equal(full({ action: 'login', mode: 'admin', cred: 'open' }).error, 'pin'); assert.equal(full({ action: 'login', mode: 'entry', cred: 'open' }).error, 'pin');
+  assert.ok(adm({ kind: 'pin_open', on: false }).ok); for (let k = 0; k < 8; k++) assert.equal(lim({ action: 'sync', cred: 'open' }).error, 'pin');   // not a wrong PIN: no lock
+  assert.ok(lim({ action: 'login', cred: 'cd' }).ok); adm({ kind: 'pin_open', on: true }); adm({ kind: 'pin_set', which: 'delivery', salt: 'e', cred: 'ce' }); assert.equal(H({ action: 'open', mode: 'delivery' }).salt, 'e');   // a new PIN asks it again
+}
+console.log('core tests 1.71: all passed');
 })();

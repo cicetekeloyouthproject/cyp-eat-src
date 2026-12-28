@@ -139,6 +139,7 @@ function store_() {
   var P = props_();
   return {
     key: function () { return P.getProperty('key') || ''; },
+    partKey: function (m) { return partKey_(P.getProperty('key'), m); },
     now: function () { return new Date().toISOString(); },
     load: function () { var id = P.getProperty('dbId'); return id ? JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8')) : null; },
     /* beta 1.70: is this ID token of Google true, and whose is it? (eatOpen) */
@@ -527,6 +528,8 @@ function installBackup() {
 }
 function backupInfo_() { return { on: props_().getProperty('backupOn') === '1', last: props_().getProperty('backupLast') || '' }; }
 function reply_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+/* beta 1.71: the keys of Enter data and Deliveries, made from the key of the database (they change with it and do not lead back to it) */
+function partKey_(k, m) { return k ? m + '.' + Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, m + ':' + k, Utilities.Charset.UTF_8).map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('') : ''; }
 /* the store for a request that should only read: a save stops the request, which is then run again with the lock */
 function readOnly_(st) { var o = {}; for (var k in st) o[k] = st[k]; o.save = function () { throw new Error('needs_lock'); }; return o; }
 function doPost(e) {
@@ -535,7 +538,7 @@ function doPost(e) {
     var req = JSON.parse(e.postData.contents);
     /* beta 1.64: moving to another Google account. The old script sends the phones to the new one; the new one waits until it is filled */
     var MP = props_(), mv = MP.getProperty('movedTo');
-    if (mv && req && (req.action === 'open' ? !req.key : req.key && req.key === MP.getProperty('key'))) return reply_({ ok: false, error: 'moved', url: mv });
+    if (mv && req && (req.action === 'open' ? !req.key : req.key && (req.key === MP.getProperty('key') || req.key === partKey_(MP.getProperty('key'), String(req.key).split('.')[0])))) return reply_({ ok: false, error: 'moved', url: mv });
     if (MP.getProperty('busy')) return reply_({ ok: false, error: 'busy' });
     /* one phone at a time, so two saves never overwrite each other */
     /* reading a photo takes several seconds and writes nothing in the database: it does not wait for the others */
@@ -544,6 +547,11 @@ function doPost(e) {
        phones; only when it has to write (a wrong PIN counted, a lock lifted) it is run again with the lock */
     if (req.action === 'login') {
       try { return reply_(eatHandle(req, readOnly_(store_()))); } catch (ro) { if (String(ro).indexOf('needs_lock') < 0) throw ro; }
+      lock = LockService.getScriptLock(); lock.waitLock(25000);
+      return reply_(eatHandle(req, store_()));
+    }
+    if (req.action === 'open' && (req.mode === 'entry' || req.mode === 'delivery')) {   /* beta 1.71: a wrong PIN is written, with the lock */
+      try { return reply_(eatHandle(req, readOnly_(store_()))); } catch (ro2) { if (String(ro2).indexOf('needs_lock') < 0) throw ro2; }
       lock = LockService.getScriptLock(); lock.waitLock(25000);
       return reply_(eatHandle(req, store_()));
     }

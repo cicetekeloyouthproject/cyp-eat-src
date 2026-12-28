@@ -40,7 +40,7 @@ SCREENS.setup = function () {
 SCREENS.signin = function () {
   /* beta 1.46 (review with the mobile skill): the three accesses first, under the thumb; how to put the app on the phone after them */
   return projectLogo() + title('Sign in') +
-    modeBtn('entry', 'food', 'Enter data', 'Food and people', true) + modeBtn('delivery', 'truck', 'Deliveries', 'Photo of the delivery note') + modeBtn('admin', 'chart', 'Overview', 'All centres') + installBox() +
+    modeBtn('entry', 'food', 'Enter data', 'Food and people', true) + modeBtn('delivery', 'truck', S.opening ? 'Opening…' : 'Deliveries', 'Photo of the delivery note') + modeBtn('admin', 'chart', 'Overview', 'All centres') + installBox() +
     (S.online ? '' : banner('warn', 'There is no internet, and without it you can sign in only on a phone that was already signed in.')) +
     /* beta 1.37: what is still on this phone goes by itself, whoever signs in */
     (waitingCount() ? banner('', waitWords() + ' made on this ' + deviceWord() + ' ' + (waitingCount() === 1 ? 'is' : 'are') + ' waiting to be sent. ' + (waitingCount() === 1 ? 'It goes' : 'They go') + ' by ' + (waitingCount() === 1 ? 'itself' : 'themselves') + ', with the access that made ' + (waitingCount() === 1 ? 'it' : 'them') + '.' +
@@ -48,7 +48,7 @@ SCREENS.signin = function () {
     '<p class="small muted center">CYP EAT ' + EAT_VERSION + '</p>';
 };
 /* the three accesses: the one most people use is the main button */
-function modeBtn(m, icon, label, sub, pri) { return '<div class="cyp-field">' + btn(label, 'data-a="mode" data-m="' + m + '"', pri ? 'primary block' : 'block', icon) + '<span class="cyp-field__help center">' + sub + '</span></div>'; }
+function modeBtn(m, icon, label, sub, pri) { return '<div class="cyp-field">' + btn(label, 'data-a="mode" data-m="' + m + '"' + (S.opening ? ' disabled' : ''), pri ? 'primary block' : 'block', icon) + '<span class="cyp-field__help center">' + sub + '</span></div>'; }
 SCREENS.pin = function () {
   var dots = ''; for (var i = 0; i < 4; i++) dots += '<i class="' + (i < S.pin.length ? 'f' : '') + '"></i>';
   var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'].map(function (k) {

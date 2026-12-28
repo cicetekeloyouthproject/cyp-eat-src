@@ -4,7 +4,7 @@ const C = require('../site/core.js');
 const SITE = path.join(__dirname, '../site'), PORT = Number(process.argv[2] || 8765);
 let readerDelay = 0, movedTo = '', busy = false, hits = 0;  /* beta 1.64: a database that moved, a database being filled */
 let mem = null, down = false, slow = 0, nowOverride = null, readerKey = '', readerMode = 'ok', inbox = {};
-const store = { key: () => 'testkey', now: () => nowOverride || new Date().toISOString(), load: () => mem && JSON.parse(JSON.stringify(mem)), save: (d) => { mem = JSON.parse(JSON.stringify(d)); },
+const store = { key: () => 'testkey', partKey: (m) => m + '.testkey', now: () => nowOverride || new Date().toISOString(), load: () => mem && JSON.parse(JSON.stringify(mem)), save: (d) => { mem = JSON.parse(JSON.stringify(d)); },
   /* a fake photo reader: answers as if the photo were note 28301, 12 bags of mealie meal for Holy Family */
   backupInfo: () => ({ on: true, last: '2026-11-19T00:01:00Z' }),
   /* beta 1.70: a fake Google. The token is fake:<address>:<client>, with the domain of the address when it is a work account */
@@ -53,7 +53,7 @@ http.createServer((req, res) => {
     let body = ''; req.on('data', (c) => body += c); req.on('end', () => {
       if (down) { req.socket.destroy(); return; }
       hits++;
-      const rq = JSON.parse(body), out = movedTo && (rq.key === 'testkey' || rq.action === 'open') ? { ok: false, error: 'moved', url: movedTo } : busy ? { ok: false, error: 'busy' } : C.eatHandle(rq, store), wait = Math.max(slow, rq.action === 'read' && rq.kind !== 'plan' ? readerDelay : 0);
+      const rq = JSON.parse(body), out = movedTo && (rq.key === 'testkey' || rq.key === 'delivery.testkey' || rq.key === 'entry.testkey' || rq.action === 'open') ? { ok: false, error: 'moved', url: movedTo } : busy ? { ok: false, error: 'busy' } : C.eatHandle(rq, store), wait = Math.max(slow, rq.action === 'read' && rq.kind !== 'plan' ? readerDelay : 0);
       setTimeout(() => { res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify(out)); }, wait);
     }); return;
   }

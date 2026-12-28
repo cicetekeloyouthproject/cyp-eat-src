@@ -106,7 +106,7 @@ function eatFrac(t) {
 }
 function eatKey(type, centre, date, meal) { return type + '|' + centre + '|' + date + '|' + (meal || ''); }
 function eatPublicSettings(s) {
-  return { rev: s.rev, entry: s.entry ? { salt: s.entry.salt } : null, admin: s.admin ? { salt: s.admin.salt } : null, delivery: s.delivery ? { salt: s.delivery.salt } : null };
+  return { rev: s.rev, entry: s.entry ? { salt: s.entry.salt } : null, admin: s.admin ? { salt: s.admin.salt } : null, delivery: s.delivery ? { salt: s.delivery.salt || '', open: !!s.delivery.open } : null };
 }
 
 /* ---------- reading entries ---------- */
@@ -1490,6 +1490,13 @@ function eatApply(db, mode, op, nowIso, info) {
     info.audit.push({ time: nowIso, who: 'Overview', action: 'PIN changed', detail: op.which === 'entry' ? 'Data entry PIN' : (op.which === 'delivery' ? 'Deliveries PIN' : 'Overview PIN') });
     return { ok: true };
   }
+  /* beta 1.71: Deliveries opens with a tap, or asks its PIN again (the PIN set before stays; a new PIN also asks it again) */
+  if (k === 'pin_open') {
+    var dl = db.settings.delivery || {}; if (!op.on && !dl.salt) return { ok: false, error: 'fields' };
+    dl.open = !!op.on; db.settings.delivery = dl; db.settings.rev = ++db.rev;
+    info.audit.push({ time: nowIso, who: 'Overview', action: 'PIN changed', detail: op.on ? 'Deliveries opens without a PIN' : 'Deliveries asks its PIN' });
+    return { ok: true };
+  }
   return { ok: false, error: 'kind' };
 }
 /* keep only numbers and known fields */
@@ -1624,7 +1631,32 @@ function eatClean(db, type, d) {
 /* beta 1.70 (Mauro, 28/12): a device with no link sends what Google says of the person (an ID token). Google checks it again for the database
    (store.googleCheck): made for the CYP apps, not expired, address verified, an account of the Workspace of cicetekelo.org (hd). Only then the
    answer has the key, the one of the link of the staff. It opens nothing by itself: each access still wants its PIN. The only call without the key */
+/* beta 1.71 (Mauro, 28/12: "non voglio che si entri con Google in enter data o in deliveries. In overview si"; the person of the deliveries
+   "dovrebbe essere senza PIN addirittura"): a device with no link opens Enter data and Deliveries with their PIN, checked here before a key
+   is given; Deliveries with no PIN when the Overview says so (settings.delivery.open). Each gets a key of its own (store.partKey), never the
+   one of the link: the key of Enter data opens Enter data and Deliveries, the key of Deliveries only the delivery notes. The Overview needs the
+   work account or the link. Wrong PINs without the link are counted apart from those of the devices in use (settings.guess), so a stranger who
+   tries cannot lock the canteens out: 5 wrong, one minute, then 2, 4, 8, up to an hour */
+function eatOpenPin(req, store) {
+  if (!store.key() || !store.partKey) return { ok: false, error: 'open_off' };
+  var db = store.load() || eatNewDb(), s = db.settings, m = req.mode, st = s[m], now = store.now();
+  function give() { var k = store.partKey(m); return { ok: true, key: k, hello: eatHandle({ key: k, action: 'hello' }, store) }; }
+  if (m === 'delivery' && st && st.open) return give();
+  if (!st || !st.salt) return { ok: false, error: 'no_pin' };
+  var g = s.guess && s.guess[m] || { n: 0, until: '' };
+  if (g.until && now < g.until) return { ok: false, error: 'locked', until: g.until };
+  if (!req.cred) return { ok: false, error: 'ask', salt: st.salt };
+  if (!s.guess) s.guess = {};
+  if (String(req.cred) !== st.cred) {
+    g.n++; g.until = g.n % 5 ? '' : new Date(Date.parse(now) + Math.min(60, Math.pow(2, g.n / 5 - 1)) * 60000).toISOString();
+    s.guess[m] = g; store.save(db, null);
+    return { ok: false, error: g.until ? 'locked' : 'pin', until: g.until };
+  }
+  if (g.n) { delete s.guess[m]; store.save(db, null); }
+  return give();
+}
 function eatOpen(req, store) {
+  if (req.mode === 'entry' || req.mode === 'delivery') return eatOpenPin(req, store);
   if (!store.googleCheck || !store.key()) return { ok: false, error: 'open_off' };
   var t = store.googleCheck(String(req.idToken || ''));
   if (!t || t.aud !== EAT_CLIENT || !t.verified || !(Number(t.exp) * 1000 > Date.parse(store.now()))) return { ok: false, error: 'google' };
@@ -1632,12 +1664,18 @@ function eatOpen(req, store) {
   if (String(t.hd || '').toLowerCase() !== EAT_WORK || email.split('@').length !== 2 || email.split('@')[1] !== EAT_WORK) return { ok: false, error: 'not_work', email: email };
   return { ok: true, key: store.key() };
 }
+var EAT_PART_CALLS = ['hello', 'login', 'sync', 'photo_put', 'inbox_list', 'inbox_read', 'inbox_done', 'gift_photo', 'read'];
 function eatHandle(req, store) {
   if (req && req.action === 'open' && !req.key) return eatOpen(req, store);
-  if (!req || !store.key() || req.key !== store.key()) return { ok: false, error: 'key' };
+  /* beta 1.71: the keys given without the link: Deliveries only, or Enter data and Deliveries */
+  var part = '', pk = String(req && req.key || '');
+  if (store.key() && store.partKey) ['entry', 'delivery'].forEach(function (m) { if (pk.indexOf(m + '.') === 0 && pk === store.partKey(m)) part = m; });
+  if (!req || !store.key() || (!part && req.key !== store.key())) return { ok: false, error: 'key' };
+  if (part && (EAT_PART_CALLS.indexOf(req.action) < 0 || (part === 'entry' && req.mode === 'admin'))) return { ok: false, error: 'rights' };
+  var lim = part === 'delivery'; if (lim) req.mode = 'delivery';
   var db = store.load() || eatNewDb(), now = store.now(), a = req.action, s = db.settings, i;
   var upgraded = eatUpgrade(db);
-  function pub() { return { settings: eatPublicSettings(s), names: db.names, centres: db.centres, items: db.items }; }
+  function pub() { return { settings: eatPublicSettings(s), names: lim ? [] : db.names, centres: db.centres, items: db.items }; }
   if (a === 'hello') { var h = pub(); h.ok = true; h.empty = !s.entry || !s.admin; h.now = now; h.version = EAT_VERSION; return h; }
   if (a === 'setup') {
     if (s.entry && s.admin) return { ok: false, error: 'not_empty' };
@@ -1651,8 +1689,10 @@ function eatHandle(req, store) {
   var mode = EAT_MODES.indexOf(req.mode) >= 0 ? req.mode : 'entry';
   if (!s.fails) s.fails = {}; if (!s.lock) s.lock = {};
   if (!s[mode]) return { ok: false, error: mode === 'delivery' ? 'no_pin' : 'empty' };
-  if (s.lock[mode] && now < s.lock[mode]) return { ok: false, error: 'locked', until: s.lock[mode] };
-  if (!req.cred || req.cred !== s[mode].cred) {
+  var noPin = mode === 'delivery' && !!s.delivery.open;
+  if (!noPin && s.lock[mode] && now < s.lock[mode]) return { ok: false, error: 'locked', until: s.lock[mode] };
+  if (!noPin && (!req.cred || req.cred !== s[mode].cred)) {
+    if (req.cred === 'open') return { ok: false, error: 'pin' };   /* beta 1.71: a phone that opened Deliveries when it had no PIN: not a wrong PIN */
     s.fails[mode] = (s.fails[mode] || 0) + 1;
     if (s.fails[mode] >= 5) { s.fails[mode] = 0; s.lock[mode] = new Date(Date.parse(now) + 60000).toISOString(); }
     store.save(db, null);
@@ -1724,7 +1764,7 @@ function eatHandle(req, store) {
   var since = Number(req.since) || 0, out = pub();
   out.ok = true; out.results = results; out.rev = db.rev; out.now = now; out.full = since === 0; out.reader = !!(store.readerOn && store.readerOn()); out.who = store.readerWho ? store.readerWho() : ''; if (mode === 'admin' && store.backupInfo) out.backup = store.backupInfo();
   out.entries = [];
-  for (i = 0; i < db.entries.length; i++) if (db.entries[i].rev > since) out.entries.push(db.entries[i]);
+  for (i = 0; i < db.entries.length; i++) if (db.entries[i].rev > since && (!lim || db.entries[i].type === 'note')) out.entries.push(db.entries[i]);
   out.comments = [];
   for (i = 0; i < db.comments.length; i++) if (db.comments[i].rev > since && (mode === 'admin')) out.comments.push(db.comments[i]);
   return out;

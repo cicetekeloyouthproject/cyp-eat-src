@@ -476,7 +476,12 @@ function startSession() {
   enter(S.scr); render(); sync(); outFlush(); inboxDoneFlush();
   setTimeout(installAsk, 1500);
 }
-function signOut(msg) { S.hist = []; S.sess = null; KV.del('sess'); S.scr = 'signin'; S.pin = ''; S.msg = msg || ''; S.notice = msg || ''; render(); }
+function signOut(msg) {
+  /* beta 1.71: the kept PIN of Deliveries is not valid any more */
+  if (msg && S.sess && S.sess.mode === 'delivery') KV.del('dcred');
+  if (msg) hello();   /* the new PIN has a new salt: without it the right PIN reads as wrong until the app is opened again */
+  S.hist = []; S.sess = null; KV.del('sess'); S.scr = 'signin'; S.pin = ''; S.msg = msg || ''; S.notice = msg || ''; render();
+}
 
 /* ===================== actions ===================== */
 var A = {};
@@ -977,8 +982,8 @@ function openWithLink(text) {
   linkIn(cfg);
 }
 /* this device has the link of the staff now: from the message, or from the work account (open.js) */
-function linkIn(cfg) {
-  useLink(cfg); S.msg = ''; S.f = {}; readLink(); S.scr = 'signin'; render();
+function linkIn(cfg, to) {
+  useLink(cfg); S.msg = ''; S.f = {}; readLink(); S.scr = to || 'signin'; render();
   hello().then(function (res) { if (res && res.empty) { S.scr = 'setup'; S.f = {}; } render(); });
 }
 A.linkOpen = function () { openWithLink(S.f.lk); };
@@ -999,34 +1004,51 @@ A.setupSave = function () {
     return hello().then(function () { S.f = {}; S.msg = ''; S.good = 'PINs saved, so now sign in with the overview PIN and add the names.'; S.scr = 'signin'; render(); });
   }).catch(function () { S.busy = false; S.msg = 'There is no internet, and the first use needs it.'; render(); });
 };
-A.mode = function (el) { S.pinMode = el.getAttribute('data-m'); S.pin = ''; S.msg = ''; S.scr = 'pin'; render(); };
+A.mode = function (el) {
+  var m = el.getAttribute('data-m'); S.pinMode = m; S.pin = ''; S.msg = ''; S.notice = ''; S.gMsg = '';
+  if (openHere(m)) return openMode(m);
+  /* beta 1.71 (Mauro, 28/12: the person of the deliveries "dovrebbe essere senza PIN addirittura"): Deliveries opens with one tap when the
+     Overview took its PIN away, or when this phone has already written it once */
+  if (m === 'delivery') { if (delOpen()) return enterAs(m, 'open'); if (KV.get('dcred', '')) return enterKnown(m, KV.get('dcred', '')); }
+  S.scr = 'pin'; render();
+};
+function delOpen() { return !!((view().settings || {}).delivery || {}).open; }
+/* the PIN of Deliveries, written once on this phone, is kept as the sign in keeps it (never the four numbers) */
+function delKeep(cred) { if (cred && cred !== 'open') KV.set('dcred', cred); }
+function enterAs(mode, cred) {
+  if (cred !== 'open') { S.verif[mode] = sha256('v:' + cred); KV.set('verif', S.verif); }
+  if (mode === 'delivery') delKeep(cred);
+  KV.set('lastmode', mode); S.sess = { mode: mode, cred: cred, nid: '', name: mode === 'delivery' ? 'Deliveries' : '', centre: '' }; KV.set('sess', S.sess); S.pin = ''; S.good = ''; startSession();
+}
+/* beta 1.26 (Mauro, 1/12: "il tempo di accesso dopo il login è aumentato", Seferino pressed several times): a PIN this phone has
+   already checked with the server opens at once; the server checks it again behind, and a PIN changed in the meantime signs out */
+function enterKnown(mode, cred) {
+  enterAs(mode, cred);
+  post({ action: 'login', mode: mode, cred: cred }).then(function (res) {
+    S.online = true;
+    if (res && !res.ok && res.error === 'pin' && S.sess && S.sess.cred === cred) { delete S.verif[mode]; KV.set('verif', S.verif); signOut('This PIN has changed, so type the new PIN.'); }
+  })['catch'](function () { S.online = false; });
+}
 A.key = function (el) {
   var k = el.getAttribute('data-k');
   if (k === 'del') { S.pin = S.pin.slice(0, -1); S.msg = ''; return render(); }
   if (k !== 'ok') { if (S.pin.length >= 4) return; S.pin += k; S.msg = ''; return render(); }
   if (S.pin.length !== 4) return;
   var mode = S.pinMode, st = (view().settings || {})[mode];
+  if (openHere(mode)) return openPin(mode);
+  /* the settings are still on their way (the first seconds of a new link): the PIN waits for them */
+  if ((!st || !st.salt) && S.cfg && !S.saltAsked) { S.saltAsked = true; S.busy = true; render(); return hello().then(function () { S.busy = false; if (S.scr === 'pin' && S.pin.length === 4) A.key(el); S.saltAsked = false; }); }
   if (!st || !st.salt) { S.msg = mode === 'delivery' && view().settings && view().settings.entry ? 'The overview has not set the deliveries PIN yet.' : 'Open CYP EAT once with internet.'; errSignal(); return render(); }
-  var cred = credOf(st.salt, S.pin), pin = S.pin;
-  function enterAs() { S.verif[mode] = sha256('v:' + cred); KV.set('verif', S.verif); KV.set('lastmode', mode); S.sess = { mode: mode, cred: cred, nid: '', name: mode === 'delivery' ? 'Deliveries' : '', centre: '' }; KV.set('sess', S.sess); S.pin = ''; S.good = ''; startSession(); }
-  /* beta 1.26 (Mauro, 1/12: "il tempo di accesso dopo il login è aumentato", Seferino pressed several times): a PIN this phone has
-     already checked with the server opens at once; the server checks it again behind, and a PIN changed in the meantime signs out */
-  if (S.verif[mode] && S.verif[mode] === sha256('v:' + cred)) {
-    enterAs();
-    post({ action: 'login', mode: mode, cred: cred }).then(function (res) {
-      S.online = true;
-      if (res && !res.ok && res.error === 'pin' && S.sess && S.sess.cred === cred) { delete S.verif[mode]; KV.set('verif', S.verif); signOut('This PIN has changed, so type the new PIN.'); }
-    })['catch'](function () { S.online = false; });
-    return;
-  }
+  var cred = credOf(st.salt, S.pin);
+  if (S.verif[mode] && S.verif[mode] === sha256('v:' + cred)) return enterKnown(mode, cred);
   S.busy = true; render();
   post({ action: 'login', mode: mode, cred: cred }).then(function (res) {
     S.busy = false; S.online = true;
-    if (res && res.ok) return enterAs();
+    if (res && res.ok) return enterAs(mode, cred);
     S.pin = ''; S.msg = res && res.error === 'locked' ? 'Too many wrong PINs, so wait one minute before trying again.' : 'Wrong PIN. Try again.'; errSignal(); render();
   }).catch(function () {
     S.busy = false; S.online = false;
-    if (S.verif[mode] && S.verif[mode] === sha256('v:' + cred)) return enterAs();
+    if (S.verif[mode] && S.verif[mode] === sha256('v:' + cred)) return enterAs(mode, cred);
     S.pin = ''; S.msg = S.verif[mode] ? 'Wrong PIN. Try again.' : 'There is no internet, and the first time on this phone needs it.'; errSignal(); render();
   });
 };

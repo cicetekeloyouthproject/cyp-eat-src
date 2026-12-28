@@ -48,6 +48,8 @@ function parseLink(text) {
   } catch (e) { return null; }
 }
 function linkCode(cfg) { return btoa(cfg.url + '|' + cfg.key).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+/* beta 1.71: what the key of this phone opens (eatHandle in core.js): 0 Deliveries, 1 Enter data and Deliveries, 2 the link: the three accesses */
+function keyRank(cfg) { return /^delivery\./.test(cfg.key) ? 0 : (/^entry\./.test(cfg.key) ? 1 : 2); }
 function useLink(cfg) {
   if (S.cfg && S.cfg.url === cfg.url && S.cfg.key === cfg.key) return;
   /* the changes waiting for the old link stay, and go to it (beta 1.37) */
@@ -80,7 +82,8 @@ function setManifest() {
 }
 function readLink() {
   var cfg = parseLink(location.search);
-  if (cfg) useLink(cfg);
+  /* beta 1.71: an icon made when this phone had only Deliveries does not take back what came later */
+  if (cfg && !(S.cfg && S.cfg.url === cfg.url && keyRank(cfg) < keyRank(S.cfg))) useLink(cfg);
   /* in the browser the address keeps the link, so "Add to Home Screen" keeps it too; the installed app does not show it */
   try { history.replaceState(null, '', location.pathname + (S.cfg && !isStandalone() ? '?db=' + linkCode(S.cfg) : '')); } catch (e) {}
   setManifest();
@@ -105,13 +108,16 @@ function post(req, ms, cfg, again) {
   return Promise.race([p, new Promise(function (ok, no) { setTimeout(function () { no(new Error('timeout')); }, ms); })]);
 }
 function saveServer() { KV.set('server', S.server); }
+function helloKeep(res) {
+  S.server = S.server || { rev: 0, entries: [], comments: [] };
+  S.server.settings = res.settings; S.server.names = res.names; S.server.centres = res.centres; S.server.items = res.items; S.server.empty = res.empty;
+  saveServer(); changed(); S.online = true;
+}
 function hello() {
   if (!S.cfg) return Promise.resolve(null);
   return post({ action: 'hello' }).then(function (res) {
     if (!res || !res.ok) return null;
-    S.server = S.server || { rev: 0, entries: [], comments: [] };
-    S.server.settings = res.settings; S.server.names = res.names; S.server.centres = res.centres; S.server.items = res.items; S.server.empty = res.empty;
-    saveServer(); changed(); S.online = true; return res;
+    helloKeep(res); return res;
   }).catch(function () { S.online = false; return null; });
 }
 var syncTimer = null;

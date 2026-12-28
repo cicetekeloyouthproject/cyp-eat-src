@@ -394,7 +394,8 @@ function boot() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} }
   /* beta 1.67: the old address is only a bridge to the new one */
   if (onOldHome()) return bridgeStart();
-  if (!S.cfg) { S.scr = 'nolink'; return render(); }
+  if (!S.cfg) { S.scr = openGoogle() ? 'signin' : 'nolink'; return render(); }   /* beta 1.71: the three accesses, also with no link */
+  if (S.sess && S.sess.mode === 'delivery') delKeep(S.sess.cred);
   if (S.sess) { startSession(); hello(); return; }
   S.scr = 'signin'; render();
   hello().then(function (res) { if (res && res.empty) { S.scr = 'setup'; S.f = {}; } render(); });
