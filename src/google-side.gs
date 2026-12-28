@@ -259,20 +259,22 @@ function readCall_(img, db, cfg, before, skip, shot) {
 /* beta 1.71 (comment of Mauro, 28/12: 02 trays read as 5): on 18 saved notes every way of asking read 14 quantities right, but not the same 14.
    So the photo is read twice at the same time: as before, and with the shape of the digits of this clerk explained and more time to think
    (READ_HAND, READ_SECOND). eatReadMerge (core.js) leaves empty the quantities the two readings do not agree on, for the person to write.
-   When the second reading does not come (busy), the first is used alone, as before. Two calls a photo of the 500 free ones of the day. */
+   When one of the two readings does not come (busy), the other is used alone. The second one is always Gemini: free, 500 calls a day. */
 var READ_SECOND = { name: 'second', models: ['gemini-flash-lite-latest'], high: false, prior: true, think: 'high' };
 var READ_HAND = ' The clerk writes in capital letters and some digits look like letters: the 2 looks like an R or a Z (0R is 02, two), the 4 looks like an A (0A is 04, four; 3AKG is 34 kg), the 7 looks like a T or an F (0T is 07, seven), the 5 has a flat line on top. ' +
   'The date on the same note shows the same hand: use its digits (the day, 12 for December, the year) to recognise the digits of the quantity. Pork, beans and fish usually have two digits before KG: read both. ' +
   'A note cut at the edge of the photo, or with no red number in sight, has "readable" false; never give its quantity to the note beside it.';
+/* Who reads: with the key of Claude (beta 1.49) Claude as before and Gemini beside it, two readers that do not make the same mistakes;
+   with the key of Gemini alone, Gemini twice; with the key of Claude alone, one reading (a second one would use up the credits) */
 function readTwo_(img, db, before, skip, shot) {
-  var cfg = readCfg_(), key = props_().getProperty('geminiKey'), t0 = Date.now();
-  if (props_().getProperty('claudeKey') || !key || !UrlFetchApp.fetchAll) return readCall_(img, db, cfg, before, skip, shot);
+  var cfg = readCfg_(), key = props_().getProperty('geminiKey'), cl = !!props_().getProperty('claudeKey'), t0 = Date.now();
+  if (!key || !UrlFetchApp.fetchAll) return readCall_(img, db, cfg, before, skip, shot);
   var ex = readerExamples_(db, skip, before), text = readText_(db, cfg, before, skip, shot), rs;
-  try { rs = UrlFetchApp.fetchAll([gemReq_(cfg.models[0], key, text, img, cfg, ex), gemReq_(READ_SECOND.models[0], key, text + READ_HAND, img, READ_SECOND, ex)]); } catch (e) { return readCall_(img, db, cfg, before, skip, shot); }
-  var js = rs.map(function (x) { return x.getResponseCode() === 200 ? gemJson_(x) : null; });
+  try { rs = UrlFetchApp.fetchAll([cl ? claudeReq_(text, img, ex) : gemReq_(cfg.models[0], key, text, img, cfg, ex), gemReq_(READ_SECOND.models[0], key, text + READ_HAND, img, READ_SECOND, ex)]); } catch (e) { return readCall_(img, db, cfg, before, skip, shot); }
+  var js = rs.map(function (x, i) { return x.getResponseCode() !== 200 ? null : (cl && !i ? claudeJson_(x) : gemJson_(x)); });
   if (!js[0] && !js[1]) return readCall_(img, db, cfg, before, skip, shot);
-  var ns = js.map(function (x) { return x ? readNotes_(x, db, before, skip) : null; });
-  return { ok: true, notes: ns[0] && ns[1] ? eatReadMerge(ns[0], ns[1]) : ns[0] || ns[1], model: cfg.models[0], ms: Date.now() - t0, twice: !!(ns[0] && ns[1]) };
+  var ns = js.map(function (x) { return x ? readNotes_(x, db, before, skip) : null; }), who = [cl ? claudeModel_() : cfg.models[0], READ_SECOND.models[0]];
+  return { ok: true, notes: ns[0] && ns[1] ? eatReadMerge(ns[0], ns[1]) : ns[0] || ns[1], model: who.filter(function (w, i) { return ns[i]; }).join(' + '), ms: Date.now() - t0, twice: !!(ns[0] && ns[1]) };
 }
 /* beta 1.23 (review 1/12): one call to Gemini for the two readers (delivery notes, menu of the week): the models in turn, the JSON answer.
    404: the model name is gone (or not open to this key); 500/503: the model is busy ("high demand", 24/11); 400 on the high resolution
@@ -319,19 +321,25 @@ function gemJson_(res) {
 }
 /* beta 1.49: the same reading with Claude (Messages API). The Gemini parts of the examples ({ text } and { inline_data }) become Claude blocks.
    Model: script property claudeModel, else Claude Haiku 5.5 (quick and cheap, paid with the monthly API credits of the Max plan). */
-function claude_(text, img, ex) {
-  var key = props_().getProperty('claudeKey'); if (!key) return { ok: false, error: 'no_reader' };
-  var model = props_().getProperty('claudeModel') || 'claude-haiku-5-5', t0 = Date.now();
+function claudeModel_() { return props_().getProperty('claudeModel') || 'claude-haiku-5-5'; }
+function claudeReq_(text, img, ex) {
   var blk = function (p) { return p.inline_data ? { type: 'image', source: { type: 'base64', media_type: p.inline_data.mime_type, data: p.inline_data.data } } : { type: 'text', text: p.text }; };
   var content = [{ type: 'text', text: text + ' Answer with the JSON only, no other words.' }].concat((img ? ex || [] : []).map(blk));
   if (img) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img } });
-  var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, payload: JSON.stringify({ model: model, max_tokens: 2000, messages: [{ role: 'user', content: content }] }) });
-  var code = res.getResponseCode(), body = res.getContentText(), last = model + ' ' + code + ' ' + body.slice(0, 160);
-  if (code !== 200) return { ok: false, error: code === 401 || code === 403 ? 'reader_key' : (code === 429 || code === 529 || code >= 500 ? 'reader_busy' : 'reader'), detail: last };
-  var out = JSON.parse(body), tx = (out.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
-  var m = tx.replace(/^[\s\S]*?```(?:json)?/, '').replace(/```[\s\S]*$/, ''); if (!/```/.test(tx)) m = tx.slice(tx.indexOf('{'), tx.lastIndexOf('}') + 1);
-  try { return { ok: true, json: JSON.parse(m), model: model, ms: Date.now() - t0 }; } catch (e) { return { ok: false, error: 'reader', detail: 'not json: ' + tx.slice(0, 120) }; }
+  return { url: 'https://api.anthropic.com/v1/messages', method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-api-key': props_().getProperty('claudeKey'), 'anthropic-version': '2023-06-01' }, payload: JSON.stringify({ model: claudeModel_(), max_tokens: 2000, messages: [{ role: 'user', content: content }] }) };
+}
+function claudeText_(res) { try { return (JSON.parse(res.getContentText()).content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join(''); } catch (e) { return ''; } }
+function claudeJson_(res) {
+  var tx = claudeText_(res), m = tx.replace(/^[\s\S]*?```(?:json)?/, '').replace(/```[\s\S]*$/, ''); if (!/```/.test(tx)) m = tx.slice(tx.indexOf('{'), tx.lastIndexOf('}') + 1);
+  try { return JSON.parse(m); } catch (e) { return null; }
+}
+function claude_(text, img, ex) {
+  if (!props_().getProperty('claudeKey')) return { ok: false, error: 'no_reader' };
+  var t0 = Date.now(), rq = claudeReq_(text, img, ex), url = rq.url; delete rq.url;
+  var res = UrlFetchApp.fetch(url, rq), code = res.getResponseCode();
+  if (code !== 200) return { ok: false, error: code === 401 || code === 403 ? 'reader_key' : (code === 429 || code === 529 || code >= 500 ? 'reader_busy' : 'reader'), detail: claudeModel_() + ' ' + code + ' ' + res.getContentText().slice(0, 160) };
+  var js = claudeJson_(res); return js ? { ok: true, json: js, model: claudeModel_(), ms: Date.now() - t0 } : { ok: false, error: 'reader', detail: 'not json: ' + claudeText_(res).slice(0, 120) };
 }
 /* have: the id of the photo when it is already on Drive (a photo to check): it is not saved again */
 /* beta 1.71: twice is asked by the app that shows what is not clear (beta 1.71 and after); an older one gets one reading, as before */
