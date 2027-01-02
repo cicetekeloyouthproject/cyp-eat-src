@@ -4,7 +4,8 @@ const C = require('../site/core.js');
 const SITE = path.join(__dirname, '../site'), PORT = Number(process.argv[2] || 8765);
 let readerDelay = 0, movedTo = '', busy = false, hits = 0;  /* beta 1.64: a database that moved, a database being filled */
 let mem = null, down = false, slow = 0, nowOverride = null, readerKey = '', readerMode = 'ok', inbox = {};
-const store = { key: () => 'testkey', partKey: (m) => m + '.testkey', now: () => nowOverride || new Date().toISOString(), load: () => mem && JSON.parse(JSON.stringify(mem)), save: (d) => { mem = JSON.parse(JSON.stringify(d)); },
+let finDb = null;  /* beta 1.72: the database of CYP FIN, for the requests of the Canteen */
+const store = { fin: (today) => finDb ? C.eatFinSum(finDb, today) : null, key: () => 'testkey', partKey: (m) => m + '.testkey', now: () => nowOverride || new Date().toISOString(), load: () => mem && JSON.parse(JSON.stringify(mem)), save: (d) => { mem = JSON.parse(JSON.stringify(d)); },
   /* a fake photo reader: answers as if the photo were note 28301, 12 bags of mealie meal for Holy Family */
   backupInfo: () => ({ on: true, last: '2026-11-19T00:01:00Z' }),
   /* beta 1.70: a fake Google. The token is fake:<address>:<client>, with the domain of the address when it is a work account */
@@ -59,7 +60,7 @@ http.createServer((req, res) => {
       setTimeout(() => { res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify(out)); }, wait);
     }); return;
   }
-  if (req.url === '/__reset') { movedTo = ''; busy = false; hits = 0; mem = null; slow = 0; readerKey = ''; readerMode = 'ok'; inbox = {}; res.end('ok'); return; }
+  if (req.url === '/__reset') { finDb = null; movedTo = ''; busy = false; hits = 0; mem = null; slow = 0; readerKey = ''; readerMode = 'ok'; inbox = {}; res.end('ok'); return; }
   if (req.url === '/__inbox') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(Object.keys(inbox).map(k => ({ photo: k, at: inbox[k].at, done: inbox[k].done, discarded: !!inbox[k].discarded, bytes: inbox[k].img.length, readN: inbox[k].readN || 0 })))); return; }
   if (req.url.startsWith('/__reader')) { const u = new URL(req.url, 'http://x'); readerMode = u.searchParams.get('mode') || 'ok'; readerDelay = Number(u.searchParams.get('delay')) || 0; res.end('ok'); return; }
   if (req.url.indexOf('/__now?') === 0) { nowOverride = decodeURIComponent(req.url.slice(7)) || null; res.end('ok'); return; }
@@ -70,6 +71,7 @@ http.createServer((req, res) => {
   if (req.url.startsWith('/__slow')) { slow = Number(new URL(req.url, 'http://x').searchParams.get('ms')) || 0; res.end('ok'); return; }   // beta 1.26: a slow Google script
   if (req.url === '/__up') { down = false; res.end('ok'); return; }
   if (req.url === '/__load' && req.method === 'POST') { let b = ''; req.on('data', (c) => b += c); req.on('end', () => { mem = JSON.parse(b); res.end('ok'); }); return; }
+  if (req.url === '/__fin' && req.method === 'POST') { let b = ''; req.on('data', (c) => b += c); req.on('end', () => { finDb = JSON.parse(b); res.end('ok'); }); return; }
   if (req.url === '/__dump') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(mem)); return; }
   let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/index.html';
   const f = path.join(SITE, p);

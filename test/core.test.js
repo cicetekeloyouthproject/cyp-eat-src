@@ -1109,4 +1109,33 @@ console.log('core tests 1.60: all passed');
   assert.ok(lim({ action: 'login', cred: 'cd' }).ok); adm({ kind: 'pin_open', on: true }); adm({ kind: 'pin_set', which: 'delivery', salt: 'e', cred: 'ce' }); assert.equal(H({ action: 'open', mode: 'delivery' }).salt, 'e');   // a new PIN asks it again
 }
 console.log('core tests 1.71: all passed');
+
+// beta 1.72: the requests of the Canteen in CYP FIN, beside the delivery notes
+{
+  const C2 = require('../core.js'), T = '2027-01-02';
+  assert.deepEqual(C2.eatFinMonths(T), ['2027-01', '2026-12']); assert.deepEqual(C2.eatFinMonths('2027-05-10'), ['2027-05', '2027-04', '2027-03', '2027-02']); assert.deepEqual(C2.eatFinMonths('2026-11-30'), []);
+  const it = (k, qty, price) => ({ what: 'x', qty, price, amount: qty * price, eat: k }), rq = (no, status, items, x) => Object.assign({ id: no, no, status, byName: 'A Name', items }, x);
+  const fin = { users: [{ name: 'A Name' }], requests: [
+    rq('R0127-001', 'Waiting', [it('2026-12|prk', 20, 70), it('2026-12|egg', 6, 70), { what: 'Cabbage', qty: 5, price: 10, amount: 50 }]),
+    rq('R0127-002', 'Paid', [it('2026-12|prk', 5, 70)], { paidAt: '2027-01-02T08:00:00Z' }),
+    rq('R0127-003', 'Cancelled', [it('2026-12|prk', 99, 70)]), rq('R0127-004', 'Not approved', [it('2026-12|prk', 99, 70)]), rq('R0127-005', 'To revise', [it('2026-12|prk', 99, 70)], { draft: true }),
+    rq('R0127-006', 'To revise', [it('2026-12|chk', 4, 140)]), rq('R0127-007', 'Approved', [it('2026-12|mm', 10, 350), it('2026-12|mm', 2, 350)], { rvItems: [{ qty: 8, amount: 2800 }, { qty: 2, amount: 700 }] }),
+    rq('R1126-009', 'Paid', [it('2026-11|prk', 50, 70)]), rq('R0127-008', 'Approved', [it('2026-12|bea', 3, 1), it('bad', 1, 1)]), rq('R0127-010', 'Approved', null)] };
+  const rows = C2.eatFinSum(fin, T);
+  assert.deepEqual(rows.map((r) => [r.no, r.id, r.q, r.amount, r.st, r.paid]), [['R0127-001', 'prk', 20, 1400, 'Waiting', ''], ['R0127-001', 'egg', 6, 420, 'Waiting', ''], ['R0127-002', 'prk', 5, 350, 'Paid', '2027-01-02'],
+    ['R0127-006', 'chk', 4, 560, 'To revise', ''], ['R0127-007', 'mm', 10, 3500, 'Approved', '']]);
+  assert.ok(JSON.stringify(rows).indexOf('Name') < 0); assert.deepEqual(C2.eatFinSum(null, T), []);
+  const nt = (no, date, q, x) => ({ type: 'note', centre: 'MIN', date, data: Object.assign({ no, q }, x) });
+  const db = { entries: [nt('1', '2026-12-31', { prk: 22.5, egg: 6, fsh: 3 }), nt('2', '2026-12-01', { chk: 6 }), nt('3', '2026-12-05', { prk: 9 }, { off: true }), nt('', '2026-12-05', { prk: 9 }, { gift: 'x', gid: 'g1' }), nt('4', '2026-11-30', { prk: 9 }),
+    nt('5', '2027-01-01', { egg: 2 }), { type: 'note', centre: 'MIN', date: '2026-12-02', del: true, data: { no: '6', q: { prk: 9 } } }] };
+  const ck = C2.eatFinCheck(db, rows, T); assert.deepEqual(ck.map((m) => [m.ym, m.open]), [['2027-01', true], ['2026-12', false]]);
+  assert.deepEqual(ck[1].rows.map((r) => [r.id, r.q, r.asked, r.over, r.left, r.reqs.length]), [['mm', 0, 10, 10, 0, 1], ['chk', 6, 4, 0, 2, 1], ['egg', 6, 6, 0, 0, 1], ['fsh', 3, 0, 0, 3, 0], ['prk', 22.5, 25, 2.5, 0, 2]]);
+  assert.deepEqual(C2.eatFinCheck({ entries: [] }, [], T), []);
+  // only the Overview reads it, and nothing is written
+  const m4 = C2.eatNewDb(); m4.settings.entry = { salt: 'a', cred: 'ca' }; m4.settings.admin = { salt: 'b', cred: 'cb' }; m4.settings.delivery = { salt: 'd', cred: 'cd' };
+  let asked = ''; const st = { key: () => 'K', partKey: (m) => m + '.K', now: () => '2027-01-02T23:30:00Z', load: () => m4, save: () => { throw new Error('a save'); }, fin: (d) => { asked = d; return rows; } }, H = (o) => C2.eatHandle(Object.assign({ key: 'K', action: 'fin', mode: 'admin', cred: 'cb' }, o), st);
+  assert.deepEqual(H().fin, rows); assert.equal(asked, '2027-01-03'); assert.equal(H({ mode: 'entry', cred: 'ca' }).error, 'rights'); assert.equal(H({ mode: 'delivery', cred: 'cd' }).error, 'rights'); assert.equal(H({ key: 'entry.K' }).error, 'rights'); assert.equal(H({ key: 'delivery.K' }).error, 'rights'); assert.equal(H({ key: 'x' }).error, 'key');
+  delete st.fin; assert.equal(H().fin, null);
+}
+console.log('core tests 1.72: all passed');
 })();

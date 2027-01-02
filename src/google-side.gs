@@ -135,6 +135,28 @@ function audit_(list) {
   for (var i = 0; i < list.length; i++) rows.push([when_(list[i].time), safe_(list[i].who), list[i].action, safe_(list[i].detail)]);
   sh.getRange(sh.getLastRow() + 1, 1, rows.length, LOG_HEAD.length).setValues(rows);
 }
+/* ---------- beta 1.72: the requests of CYP FIN ----------
+   Its database is a file of the same Google account (folder "CYP FIN"). It is only read, and again only when it has changed. The script property finId
+   keeps which file it is; without it, or when that file is gone, the file is looked for by its name */
+function finFile_() {
+  var P = props_(), id = P.getProperty('finId'), f = null, best = null, d, it;
+  if (id) { try { f = DriveApp.getFileById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  d = DriveApp.getFoldersByName('CYP FIN');
+  while (d.hasNext()) { it = d.next().getFilesByName('cyp-fin-database.json'); while (it.hasNext()) { f = it.next(); if (!f.isTrashed() && (!best || f.getLastUpdated() > best.getLastUpdated())) best = f; } }
+  if (best) P.setProperty('finId', best.getId());
+  return best;
+}
+function fin_(today) {
+  try {
+    var f = finFile_(); if (!f) return null;
+    var c = CacheService.getScriptCache(), mark = [today, f.getId(), f.getLastUpdated().getTime()].join('|'), hit = null, rows;
+    try { hit = JSON.parse(c.get('fin1') || 'null'); } catch (e) {}
+    if (hit && hit.mark === mark) return hit.rows;
+    rows = eatFinSum(JSON.parse(f.getBlob().getDataAsString('UTF-8')), today);
+    try { c.put('fin1', JSON.stringify({ mark: mark, rows: rows }), 21600); } catch (e) {}
+    return rows;
+  } catch (e) { console.error('fin: ' + e); return null; }
+}
 function store_() {
   var P = props_();
   return {
@@ -163,6 +185,7 @@ function store_() {
     photoSave: function (img, kind) { var nm = (kind || 'photo') + '-' + Utilities.formatDate(new Date(), 'Africa/Lusaka', 'yyyy-MM-dd_HHmmss') + '.jpg';
       return { ok: true, photo: photoFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(img), 'image/jpeg', nm)).getId() }; },
     backupInfo: backupInfo_,
+    fin: fin_,
     save: function (db, info) {
       var text = JSON.stringify(db), id = P.getProperty('dbId'), f = folder_();
       if (id) DriveApp.getFileById(id).setContent(text); else P.setProperty('dbId', f.createFile(DB_FILE, text, 'application/json').getId());
@@ -567,7 +590,7 @@ function doPost(e) {
       lock = LockService.getScriptLock(); lock.waitLock(25000);
       return reply_(eatHandle(req, store_()));
     }
-    if (['hello', 'open', 'read', 'note_read', 'photo_put', 'gift_photo', 'inbox_list', 'inbox_read', 'inbox_done'].indexOf(req.action) < 0) { lock = LockService.getScriptLock(); lock.waitLock(25000); }
+    if (['hello', 'open', 'read', 'note_read', 'photo_put', 'gift_photo', 'inbox_list', 'inbox_read', 'inbox_done', 'fin'].indexOf(req.action) < 0) { lock = LockService.getScriptLock(); lock.waitLock(25000); }
     return reply_(eatHandle(req, store_()));
   } catch (err) { return reply_({ ok: false, error: 'server', detail: String(err) }); }
   finally { if (lock) { try { lock.releaseLock(); } catch (x) {} } }

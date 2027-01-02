@@ -43,6 +43,7 @@ function homeTodo(db, cs, t) {
   if (inboxCount()) out.push([1, null, tag('warn', 'Photos'), plural(inboxCount(), 'photo', 'photos') + ' of delivery notes to check.', 'Open them and save the notes.', 'data-a="go" data-to="deliveries"']);
   var gaps = eatNoteGaps(db);
   if (gaps.length) out.push([2, null, tag('', 'Notes'), 'Delivery notes not saved: ' + esc(gapsText(gaps)) + '. The notes before and after are saved.', 'Open the list, then write each note or mark it as cancelled.', 'data-a="go" data-to="deliveries"']);
+  finTodo(db, t).forEach(function (x) { out.push(x); });   /* beta 1.72 */
   return out.sort(function (x, y) { return x[0] - y[0]; });
 }
 function homeTodoHtml(db, cs, t) {
@@ -165,7 +166,7 @@ function chartTraced(db, cs, sum) {
 
 SCREENS.home = function () {
   var db = view(), cs = canteens(db), t = todayStr();
-  inboxLoad();
+  inboxLoad(); finLoad();
   var sum = eatSummary(db, cs.map(function (c) { return c.id; }), t);
   var out = '<div class="pagehead"><h1 class="heading-2">General</h1><span class="muted">' + dayName(t) + '</span></div>';
   /* beta 1.55: the school holidays (the term calendar of Zambia): fewer meals are normal, the means use the term days */

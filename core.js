@@ -1,6 +1,6 @@
 /* CYP EAT: the rules. The same text runs in the Google script (shared database), in the app (to show a change at once)
    and in the tests. Plain ES5 so it runs everywhere. */
-var EAT_VERSION = 'beta 1.71';
+var EAT_VERSION = 'beta 1.72';
 /* beta 1.70: the Google client of the CYP apps (the same of CYP EDU; not a secret) and the domain of the work accounts */
 var EAT_CLIENT = '166150307011-am73tt7tuchl77ncu0dhl92jom7v6lm9.apps.googleusercontent.com', EAT_WORK = 'cicetekelo.org';
 var EAT_MEALS = ['Breakfast', 'Lunch', 'Dinner'];
@@ -1665,6 +1665,45 @@ function eatOpen(req, store) {
   return { ok: true, key: store.key() };
 }
 var EAT_PART_CALLS = ['hello', 'login', 'sync', 'photo_put', 'inbox_list', 'inbox_read', 'inbox_done', 'gift_photo', 'read'];
+/* ---------- beta 1.72: the requests of CYP FIN (Mauro, 2/1/2027: "voglio integrazione e coordinamento tra fin e eat, auto updates") ----------
+   CYP FIN takes the quantities of a request of the Canteen from the delivery notes saved here; an item taken from the notes keeps the month and the
+   food in it.eat ("2026-12|prk"). Here they are only read: how much of each food is asked for, and how far the request is. No names of people. */
+var EAT_FIN_FROM = '2026-12', EAT_FIN_FOODS = ['mm', 'chk', 'egg', 'fsh', 'prk', 'sau'];
+/* the months shown: this one and the three before, the last first */
+function eatFinMonths(today) {
+  var y = Number(String(today).slice(0, 4)), m = Number(String(today).slice(5, 7)), out = [], i, ym;
+  for (i = 0; i < 4; i++) { ym = y + '-' + (m < 10 ? '0' : '') + m; if (ym >= EAT_FIN_FROM) out.push(ym); if (--m < 1) { m = 12; y--; } }
+  return out;
+}
+/* the database of CYP FIN in a few rows, [{ no, ym, id, q, amount, st, paid }]. A request not sent yet, cancelled or not approved does not count; a lower
+   quantity written in the review takes the place of the one asked for */
+function eatFinSum(fin, today) {
+  var ms = eatFinMonths(today), out = [];
+  ((fin && fin.requests) || []).forEach(function (r) {
+    if ((r.draft && r.status === 'To revise') || r.status === 'Cancelled' || r.status === 'Not approved') return;
+    var at = {};
+    (r.items || []).forEach(function (it, i) {
+      var k = String(it.eat || ''), ym = k.slice(0, 7), id = k.slice(8), v = r.rvItems && r.rvItems[i] ? r.rvItems[i] : it, q = Number(v.qty), o;
+      if (ms.indexOf(ym) < 0 || EAT_FIN_FOODS.indexOf(id) < 0 || !(q > 0)) return;
+      o = at[k]; if (!o) { o = at[k] = { no: String(r.no || ''), ym: ym, id: id, q: 0, amount: 0, st: String(r.status || ''), paid: r.status === 'Paid' ? String(r.paidAt || '').slice(0, 10) : '' }; out.push(o); }
+      o.q = Math.round((o.q + q) * 100) / 100; o.amount = Math.round((o.amount + (Number(v.amount) || 0)) * 100) / 100;
+    });
+  });
+  return out;
+}
+/* month by month, the last first: what the delivery notes say, what the requests ask for, and the difference (over: more asked for than on the notes).
+   A donation has no cost. [{ ym, open: the month is not over, rows: [{ id, q, asked, over, left, reqs }] }] */
+function eatFinCheck(db, rows, today) {
+  var r2 = function (x) { return Math.round(x * 100) / 100; };
+  return eatFinMonths(today).map(function (ym) {
+    var q = {};
+    eatNotes(db, ym + '-01', ym + '-31').forEach(function (e) { if (!eatIsGift(e)) for (var k in e.data.q) q[k] = (q[k] || 0) + Number(e.data.q[k] || 0); });
+    return { ym: ym, open: ym >= String(today).slice(0, 7), rows: EAT_FIN_FOODS.map(function (id) {
+      var L = (rows || []).filter(function (x) { return x.ym === ym && x.id === id; }), a = L.reduce(function (n, x) { return n + x.q; }, 0), n = r2(q[id] || 0), d = r2(a - n);
+      return { id: id, q: n, asked: r2(a), over: d > 0.005 ? d : 0, left: d < -0.005 ? r2(-d) : 0, reqs: L };
+    }).filter(function (x) { return x.q > 0 || x.asked > 0; }) };
+  }).filter(function (m) { return m.rows.length; });
+}
 function eatHandle(req, store) {
   if (req && req.action === 'open' && !req.key) return eatOpen(req, store);
   /* beta 1.71: the keys given without the link: Deliveries only, or Enter data and Deliveries */
@@ -1744,6 +1783,8 @@ function eatHandle(req, store) {
     try { var nr = store.readText(np); if (!nr || !nr.ok) return nr || { ok: false, error: 'reader' }; var nf = eatNoteFacts(db, String(req.centre), nr.json); return { ok: true, facts: nf.facts, summary: nf.summary }; }
     catch (errN) { return { ok: false, error: 'reader', detail: String(errN).slice(0, 200) }; }
   }
+  /* beta 1.72: the requests of the Canteen in CYP FIN, for the Overview only; nothing is written. null: CYP FIN cannot be read now */
+  if (a === 'fin') { if (mode !== 'admin') return { ok: false, error: 'rights' }; return { ok: true, fin: store.fin ? store.fin(new Date(Date.parse(now) + 7200000).toISOString().slice(0, 10)) : null }; }
   if (a === 'reader_key') {
     if (mode !== 'admin' || !store.setReaderKey) return { ok: false, error: 'rights' };
     store.setReaderKey(String(req.value || '').trim());
@@ -1769,4 +1810,4 @@ function eatHandle(req, store) {
   for (i = 0; i < db.comments.length; i++) if (db.comments[i].rev > since && (mode === 'admin')) out.comments.push(db.comments[i]);
   return out;
 }
-if (typeof module !== 'undefined') module.exports = { eatReadMerge: eatReadMerge, eatOpen: eatOpen, EAT_CLIENT: EAT_CLIENT, EAT_WORK: EAT_WORK, eatGiftId: eatGiftId, eatIsGift: eatIsGift, eatGift: eatGift, eatGifts: eatGifts, eatNoteTrash: eatNoteTrash, eatPantry: eatPantry, eatPantryNeed: eatPantryNeed, eatPantryState: eatPantryState, eatPantryStart: eatPantryStart, EAT_PANTRY: EAT_PANTRY, eatScore: eatScore, eatScoreAll: eatScoreAll, EAT_SCORE: EAT_SCORE, eatOrder: eatOrder, eatRefNeed: eatRefNeed, eatRefSize: eatRefSize, eatUsual: eatUsual, eatUsualDays: eatUsualDays, eatChickenPieces: eatChickenPieces, eatNotePrompt: eatNotePrompt, eatNoteFacts: eatNoteFacts, eatNoteNow: eatNoteNow, eatValid: eatValid, eatFixedDay: eatFixedDay, eatCountedDay: eatCountedDay, eatUnacc: eatUnacc, eatUsage: eatUsage, EAT_ALT: EAT_ALT, EAT_OTHER: EAT_OTHER, eatDinLeft: eatDinLeft, eatPortionSize: eatPortionSize, eatPlanRead: eatPlanRead, eatPlanDay: eatPlanDay, eatPlanCheck: eatPlanCheck, eatPlanOthers: eatPlanOthers, eatNewDb: eatNewDb, eatApply: eatApply, eatHandle: eatHandle, eatMealUse: eatMealUse, eatNote: eatNote, eatOverall: eatOverall, eatSummary: eatSummary, eatHoliday: eatHoliday, EAT_HOLIDAYS: EAT_HOLIDAYS, eatShortTol: eatShortTol, eatPortionStats: eatPortionStats, eatPortionsDay: eatPortionsDay, eatCountAtStart: eatCountAtStart, eatNoteNoGuess: eatNoteNoGuess, eatPlacesIn: eatPlacesIn, eatPartGuess: eatPartGuess, eatReaderStats: eatReaderStats, eatReaderExamples: eatReaderExamples, eatReaderWrong: eatReaderWrong, eatNoteUsual: eatNoteUsual, eatNoteOdd: eatNoteOdd, eatReaderLessons: eatReaderLessons, eatReaderKnow: eatReaderKnow, eatGuessMeals: eatGuessMeals, eatNoteNear: eatNoteNear, eatNoteDate: eatNoteDate, eatNotes: eatNotes, eatNoteGaps: eatNoteGaps, eatNoteNo: eatNoteNo, eatUpgrade: eatUpgrade, eatConv: eatConv, eatStock: eatStock, eatWeekCheck: eatWeekCheck, eatFixed: eatFixed, EAT_MEALS_ON: EAT_MEALS_ON, EAT_PACKS: EAT_PACKS, eatPlaceMatch: eatPlaceMatch, eatNoteQ: eatNoteQ, eatNoteHas: eatNoteHas, eatPlates: eatPlates, eatCanteens: eatCanteens, eatPlaces: eatPlaces, eatDayUse: eatDayUse, eatDayMenu: eatDayMenu, eatDayRows: eatDayRows, eatUsesOfDay: eatUsesOfDay, eatNum: eatNum, eatLeft: eatLeft, eatWeekCount: eatWeekCount, eatNoteUntil: eatNoteUntil, eatPerPlate: eatPerPlate, eatBaseOf: eatBaseOf, eatAccount: eatAccount, eatShortBig: eatShortBig, eatUnaccBig: eatUnaccBig, EAT_TOL: EAT_TOL, eatRows: eatRows, eatMenuOf: eatMenuOf, eatGet: eatGet, eatKey: eatKey, eatMonday: eatMonday, eatAddDays: eatAddDays, eatToday: eatToday, eatWeekday: eatWeekday, EAT_VERSION: EAT_VERSION };
+if (typeof module !== 'undefined') module.exports = { eatFinMonths: eatFinMonths, eatFinSum: eatFinSum, eatFinCheck: eatFinCheck, eatReadMerge: eatReadMerge, eatOpen: eatOpen, EAT_CLIENT: EAT_CLIENT, EAT_WORK: EAT_WORK, eatGiftId: eatGiftId, eatIsGift: eatIsGift, eatGift: eatGift, eatGifts: eatGifts, eatNoteTrash: eatNoteTrash, eatPantry: eatPantry, eatPantryNeed: eatPantryNeed, eatPantryState: eatPantryState, eatPantryStart: eatPantryStart, EAT_PANTRY: EAT_PANTRY, eatScore: eatScore, eatScoreAll: eatScoreAll, EAT_SCORE: EAT_SCORE, eatOrder: eatOrder, eatRefNeed: eatRefNeed, eatRefSize: eatRefSize, eatUsual: eatUsual, eatUsualDays: eatUsualDays, eatChickenPieces: eatChickenPieces, eatNotePrompt: eatNotePrompt, eatNoteFacts: eatNoteFacts, eatNoteNow: eatNoteNow, eatValid: eatValid, eatFixedDay: eatFixedDay, eatCountedDay: eatCountedDay, eatUnacc: eatUnacc, eatUsage: eatUsage, EAT_ALT: EAT_ALT, EAT_OTHER: EAT_OTHER, eatDinLeft: eatDinLeft, eatPortionSize: eatPortionSize, eatPlanRead: eatPlanRead, eatPlanDay: eatPlanDay, eatPlanCheck: eatPlanCheck, eatPlanOthers: eatPlanOthers, eatNewDb: eatNewDb, eatApply: eatApply, eatHandle: eatHandle, eatMealUse: eatMealUse, eatNote: eatNote, eatOverall: eatOverall, eatSummary: eatSummary, eatHoliday: eatHoliday, EAT_HOLIDAYS: EAT_HOLIDAYS, eatShortTol: eatShortTol, eatPortionStats: eatPortionStats, eatPortionsDay: eatPortionsDay, eatCountAtStart: eatCountAtStart, eatNoteNoGuess: eatNoteNoGuess, eatPlacesIn: eatPlacesIn, eatPartGuess: eatPartGuess, eatReaderStats: eatReaderStats, eatReaderExamples: eatReaderExamples, eatReaderWrong: eatReaderWrong, eatNoteUsual: eatNoteUsual, eatNoteOdd: eatNoteOdd, eatReaderLessons: eatReaderLessons, eatReaderKnow: eatReaderKnow, eatGuessMeals: eatGuessMeals, eatNoteNear: eatNoteNear, eatNoteDate: eatNoteDate, eatNotes: eatNotes, eatNoteGaps: eatNoteGaps, eatNoteNo: eatNoteNo, eatUpgrade: eatUpgrade, eatConv: eatConv, eatStock: eatStock, eatWeekCheck: eatWeekCheck, eatFixed: eatFixed, EAT_MEALS_ON: EAT_MEALS_ON, EAT_PACKS: EAT_PACKS, eatPlaceMatch: eatPlaceMatch, eatNoteQ: eatNoteQ, eatNoteHas: eatNoteHas, eatPlates: eatPlates, eatCanteens: eatCanteens, eatPlaces: eatPlaces, eatDayUse: eatDayUse, eatDayMenu: eatDayMenu, eatDayRows: eatDayRows, eatUsesOfDay: eatUsesOfDay, eatNum: eatNum, eatLeft: eatLeft, eatWeekCount: eatWeekCount, eatNoteUntil: eatNoteUntil, eatPerPlate: eatPerPlate, eatBaseOf: eatBaseOf, eatAccount: eatAccount, eatShortBig: eatShortBig, eatUnaccBig: eatUnaccBig, EAT_TOL: EAT_TOL, eatRows: eatRows, eatMenuOf: eatMenuOf, eatGet: eatGet, eatKey: eatKey, eatMonday: eatMonday, eatAddDays: eatAddDays, eatToday: eatToday, eatWeekday: eatWeekday, EAT_VERSION: EAT_VERSION };

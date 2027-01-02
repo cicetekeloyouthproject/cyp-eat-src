@@ -166,4 +166,16 @@ assert.ok(calls[0].body.contents[0].parts[0].text.indexOf('28317 (Mealie meal)')
   t = g.readNote_('QUJD', db, '', '', true); assert.ok(t.ok && t.reads[0].doubt.egg[1] === 2 && n2 === 1);
 }
 
-console.log('reader tests 1.71: all passed');
+// 10. beta 1.72: the database of CYP FIN, found by its name, read again only when it has changed, never written
+{
+  const files = { a: { text: '', at: 1, dir: 'CYP FIN' }, b: { text: '', at: 2, dir: 'CYP FIN' } }, cache = {}, P = {}; let reads = 0;
+  const fin = (q) => JSON.stringify({ requests: [{ no: 'R1', status: 'Waiting', byName: 'A Name', items: [{ qty: q, amount: q * 70, eat: '2026-12|prk' }] }] }); files.a.text = fin(1); files.b.text = fin(20);
+  const iter = (l) => { let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; }, file = (id) => { if (!files[id]) throw new Error('no file'); return { getId: () => id, isTrashed: () => !!files[id].bin, getLastUpdated: () => new Date(files[id].at), getBlob: () => ({ getDataAsString: () => { reads++; return files[id].text; } }), setContent: () => { throw new Error('a save'); } }; };
+  g.DriveApp = { getFileById: file, getFoldersByName: (n) => iter([{ getFilesByName: (f) => iter(f === 'cyp-fin-database.json' ? Object.keys(files).filter((k) => files[k].dir === n).map(file) : []) }]) };
+  g.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => (k in P ? P[k] : null), setProperty: (k, v) => { P[k] = v; } }) };
+  g.CacheService = { getScriptCache: () => ({ get: (k) => cache[k] || null, put: (k, v) => { assert.ok(v.length < 100000); cache[k] = v; } }) }; g.console = { error: () => {} };
+  const q = () => { const r = g.fin_('2027-01-02'); return r && r.length ? r[0].q : r && r.length === 0 ? 0 : r; };
+  assert.equal(q(), 20); assert.equal(P.finId, 'b'); q(); assert.equal(reads, 1); files.b.text = fin(25); files.b.at = 3; assert.equal(q(), 25); assert.equal(reads, 2); assert.ok(Object.values(cache).join('').indexOf('Name') < 0);
+  files.b.bin = true; assert.equal(q(), 1); assert.equal(P.finId, 'a'); files.a.text = '{broken'; files.a.at = 9; assert.equal(q(), null); files.a.bin = true; assert.equal(q(), null);
+}
+console.log('reader tests 1.72: all passed');

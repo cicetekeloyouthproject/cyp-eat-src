@@ -6,7 +6,7 @@ SCREENS.deliveries = function () {
   if (gaps.length) out += banner('danger', 'Missing notes: ' + gapsText(gaps) + '. The notes before and after these numbers are saved. ' + (S.sess.mode === 'admin' ? 'Find them below, one by one.' : 'Find these in the booklet and save them, or ask for a photo. Write a torn or cancelled note in a comment.'));
   if (gaps.length && S.sess.mode === 'admin') out += gapsCard(db, gaps);
   /* beta 1.65: the bin of the delivery notes, for the office: a note removed by mistake comes back as it was */
-  if (S.sess.mode === 'admin') out += giftsCard(db) + trashCard(db);
+  if (S.sess.mode === 'admin') out += finCard(db) + giftsCard(db) + trashCard(db);
   var any = false;
   places(db).forEach(function (c) {
     var ns = notes.filter(function (n) { return eatNoteHas(n, c.id); }); if (!ns.length) return; any = true;

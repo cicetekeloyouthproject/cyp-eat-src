@@ -391,4 +391,12 @@ textarea.cyp-input{resize:none}
 .gapbtns { margin-top: var(--space-2); }
 .gapbtns .cyp-btn { height: auto; min-height: 48px; padding: var(--space-1) var(--space-2); white-space: normal; }
 .gapnear span { display: block; font-size: 0.8125rem; font-weight: 400; }
+/* beta 1.72: the requests of CYP FIN, for each month the foods and then the requests with their state */
+.finm { display: grid; gap: var(--space-2); }
+.finm + .finm { margin-top: var(--space-4); }
+.finm .cyp-table th.num { white-space: normal; vertical-align: bottom; }
+.finm td { vertical-align: top; }
+.finm td .cyp-tag { display: flex; width: fit-content; margin: 2px 0 2px auto; }
+.finreq { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.finreq li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 </style>
